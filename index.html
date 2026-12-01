@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Spese & Redditi" />
-  <title>Spese & Redditi - Contabilità Familiare</title>
+  <title>Spese & Redditi</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -16,33 +15,18 @@
 </head>
 <body>
 
-  <!-- BLOCCO CODICE FAMIGLIA (2410) -->
-  <div id="familyPinGate" style="position:fixed; inset:0; z-index:9999; background:#0b1120; color:#f8fafc; display:flex; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#151f32; border:1px solid #26334d; border-radius:22px; padding:28px 24px; width:100%; max-width:360px; text-align:center; box-shadow:0 20px 40px rgba(0,0,0,0.6);">
-      <img src="icon.svg" alt="Logo" style="width:64px; height:64px; border-radius:16px; margin-bottom:12px;" />
-      <h2 style="font-size:1.25rem; font-weight:800; margin-bottom:6px;">🔒 Accesso Riservato Famiglia</h2>
-      <p style="font-size:0.82rem; color:#94a3b8; margin-bottom:18px;">Inserisci il codice di accesso a 4 cifre per sbloccare l'app su questo dispositivo.</p>
-      <form id="familyPinForm">
-        <input type="password" id="familyPinInput" inputmode="numeric" maxlength="8" placeholder="••••" style="width:100%; text-align:center; font-size:1.6rem; letter-spacing:0.35em; font-weight:800; padding:12px; border-radius:12px; border:1px solid #334155; background:#0f172a; color:#10b981; outline:none; margin-bottom:12px;" required />
-        <div id="familyPinError" style="color:#f43f5e; font-size:0.78rem; font-weight:700; margin-bottom:10px; display:none;">❌ Codice non valido. Riprova.</div>
-        <button type="submit" style="width:100%; background:#10b981; color:#fff; border:none; padding:12px; border-radius:12px; font-size:0.95rem; font-weight:800; cursor:pointer;">Sblocca App</button>
-      </form>
-    </div>
-  </div>
-
-
   <!-- Top Header with Style Preview Switcher -->
   <header class="app-header">
     <div class="header-top">
       <div class="brand">
         <img src="icon.svg" alt="Icona" class="brand-icon" />
         <div>
-          <div class="brand-title" id="headerGreeting" style="cursor:pointer;" title="Tocca per inserire il tuo nome">Bentornato/a! 👋 <span style="font-size:0.72rem; font-weight:600; opacity:0.75;">✏️ (Tocca per mettere il tuo nome)</span></div>
+          <div class="brand-title" id="headerGreeting">Bentornato! 👋</div>
           <div class="brand-sub" id="headerSubtitle">Dashboard Mensile • Novembre 2026</div>
         </div>
       </div>
       <div class="header-controls">
-        <span id="syncStatusBadge" class="select-pill" style="font-size:0.74rem; padding:5px 10px; cursor:pointer;" title="Stato Sincronizzazione Automatica PC ↔ Cellulare (J: + D:)">📱 Salvato su Dispositivo</span>
+        <span id="syncStatusBadge" class="select-pill" style="font-size:0.74rem; padding:5px 10px; cursor:pointer;" title="Stato Sincronizzazione Automatica PC ↔ Cellulare (J: + D:)">🔄 Sync PC</span>
         <select id="yearSelect" class="select-pill" title="Seleziona Anno"></select>
       </div>
     </div>
@@ -255,9 +239,6 @@
             <div style="font-size:0.78rem; font-weight:800; color:var(--text-muted);">
               ⚙️ PARAMETRI FISCALI FORFETTARIO (ATECO 68.32.00 AMMINISTRATORE DI CONDOMINIO)
             </div>
-            <button type="button" class="btn btn-secondary" id="btnAutoEstimateJune" style="padding:4px 10px; font-size:0.74rem;" title="Nel regime forfettario il 1° acconto di Giugno è quasi identico al 2° acconto di Novembre">
-              🪄 Stima 1° Acconto Giugno = 2° Acconto Novembre
-            </button>
           </div>
           <div class="tax-params-grid">
             <div>
@@ -272,17 +253,38 @@
               <label class="form-label">Aliquota INPS (%)</label>
               <input type="number" id="taxInpsRate" class="input-field" step="0.01" value="26.07" title="Gestione Separata INPS (26,07%)" />
             </div>
+          </div>
+          <div style="font-size:0.76rem; font-weight:800; margin:12px 0 6px; color:var(--text-muted);">
+            📋 Scomposizione REALE dai tuoi F24 PDF (codici tributo):
+          </div>
+          <div class="tax-params-grid">
             <div>
-              <label class="form-label">F24 Pagato a Giugno 2026 (€)</label>
-              <input type="number" id="taxPaidJune" class="input-field" step="0.01" value="1290.73" title="F24 pagato il 22 Giugno 2026 (1.290,73 €)" />
+              <label class="form-label">F24 GIUGNO: Acconto INPS (5500/12-2026)</label>
+              <input type="number" id="taxJuneInps" class="input-field" step="0.01" value="0" />
             </div>
             <div>
-              <label class="form-label">F24 Pagato a Novembre 2026 (€)</label>
-              <input type="number" id="taxPaidNov" class="input-field" step="0.01" value="1059.74" title="F24 pagato a Novembre 2026 (1.059,74 €)" />
+              <label class="form-label">F24 GIUGNO: Acconto Imposta (1790)</label>
+              <input type="number" id="taxJuneImp" class="input-field" step="0.01" value="0" />
+            </div>
+            <div>
+              <label class="form-label">F24 GIUGNO: Saldo INPS 2025 (5500/12-2025)</label>
+              <input type="number" id="taxJuneSaldo" class="input-field" step="0.01" value="0" />
+            </div>
+            <div>
+              <label class="form-label">F24 GIUGNO: Credito compensato (1792)</label>
+              <input type="number" id="taxJuneCredito" class="input-field" step="0.01" value="0" />
+            </div>
+            <div>
+              <label class="form-label">F24 NOVEMBRE: Acconto INPS (5500/12-2026)</label>
+              <input type="number" id="taxNovInps" class="input-field" step="0.01" value="0" />
+            </div>
+            <div>
+              <label class="form-label">F24 NOVEMBRE: Acconto Imposta (1791)</label>
+              <input type="number" id="taxNovImp" class="input-field" step="0.01" value="0" />
             </div>
           </div>
           <div style="font-size:0.76rem; color:var(--text-muted); margin-top:8px; line-height:1.45;">
-            ✅ <b>Calcolo diretto sulle fatture inserite qui sotto:</b> prende il totale delle tue fatture, calcola l'86% di imponibile, applica INPS (26,07%) e Imposta (5%), e scala i due F24 che hai pagato quest'anno (<b>1.290,73 €</b> a Giugno + <b>1.059,74 €</b> a Novembre = <b>2.350,47 €</b>).
+            ✅ <b>Inserisci qui gli importi dei tuoi F24</b> (divisi per codice tributo): il saldo si calcola sulla sola quota acconti, non sul totale F24.
           </div>
         </div>
 
@@ -398,10 +400,10 @@
             <div>
               <div style="font-weight:700; margin-bottom:4px;">🔄 4. Ricarica Dati Originali Excel 2026</div>
               <div style="font-size:0.8rem; color:var(--text-muted);">
-                Ripristina i dati puliti estratti dal tuo file di partenza (Categorie Famiglia Pulite).
+                Ripristina i dati puliti estratti dal tuo file Excel.
               </div>
             </div>
-            <button class="btn btn-danger btn-block" id="btnResetOriginal">Azzera Tutto / Ripristina Iniziale</button>
+            <button class="btn btn-danger btn-block" id="btnResetOriginal">Ripristina Dati Excel 2026</button>
           </div>
         </div>
       </div>

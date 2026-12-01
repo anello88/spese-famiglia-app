@@ -1,4 +1,4 @@
-const CACHE_NAME = 'contabilita-famiglia-v15';
+const CACHE_NAME = 'contabilita-pc-v16';
 const ASSETS = [
   './',
   './index.html',

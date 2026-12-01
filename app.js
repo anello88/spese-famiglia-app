@@ -1,33 +1,6 @@
 (function () {
-  // PIN Gate Verification (Code: 2410)
-  (function initPinGate() {
-    const PIN_KEY = 'contabilita_famiglia_pin_unlocked_v1';
-    const gate = document.getElementById('familyPinGate');
-    if (!gate) return;
-    if (localStorage.getItem(PIN_KEY) === '2410') {
-      gate.style.display = 'none';
-      return;
-    }
-    const form = document.getElementById('familyPinForm');
-    const inp = document.getElementById('familyPinInput');
-    const err = document.getElementById('familyPinError');
-    if (form) {
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if ((inp.value || '').trim() === '2410') {
-          localStorage.setItem(PIN_KEY, '2410');
-          gate.style.display = 'none';
-        } else {
-          err.style.display = 'block';
-          inp.value = '';
-          inp.focus();
-        }
-      });
-    }
-  })();
-
-  const STORAGE_KEY = 'contabilita_familiare_clean_v1';
-  const STYLE_KEY = 'contabilita_familiare_style_v1';
+  const STORAGE_KEY = 'contabilita_giuseppe_anello_v2';
+  const STYLE_KEY = 'contabilita_style_v2';
 
   const MONTHS = [
     { idx: 0, short: 'Gen', full: 'Gennaio' },
@@ -60,15 +33,16 @@
   ]);
 
   const QUICK_EXPENSE_CATS = [
-    'Spesa Alimentare',
-    'Benzina / Trasporti',
-    'Uscite / Ristoranti / Pizzeria',
-    'Spese Mediche / Farmacia',
-    'Shopping / Amazon',
-    'Sfizi / Tempo Libero',
+    'Spesa',
+    'Benzina',
+    'Uscite A Cena Fuori',
+    'Spese Mediche',
+    'Amazon',
+    'Sfizi',
     'Luce',
     'Gas',
-    'Affitto / Mutuo / Condominio'
+    'Condominio',
+    'Pulizia+Manutenzione'
   ];
 
   let state = {
@@ -82,7 +56,7 @@
     budgetType: 'REDDITO',
     catType: 'REDDITO',
     txModalType: 'SPESE',
-    quickCat: 'Spesa Alimentare',
+    quickCat: 'Spesa',
     showQuickBar: true,
     showNeedsBox: false
   };
@@ -92,13 +66,13 @@
       state.data.invoices = [];
     }
     if (!state.data.taxSettings || state.data.taxSettings.f24JuneTotal === undefined) {
+      // Scomposizione REALE dai PDF F24 (22/06/2026 e 30/11/2026)
       state.data.taxSettings = {
         coeff: 86,
         irpefRate: 5,
         inpsRate: 26.07,
-        f24JuneTotal: 1290.73,
-        paidJune: 1290.73,
-        paidNov: 1059.74
+        june: { inps: 0, imposta: 0, saldoPrev: 0, credito: 0 },
+        nov: { inps: 0, imposta: 0 }
       };
     }
     // Apply sensible Needs vs Wants defaults if only 1 expense had flag=true from Excel
@@ -147,55 +121,80 @@
     saveData(false);
   }
 
+  const HOME_PC_API = 'http://192.168.1.131:8095/api/data';
+
+  function getApiUrl() {
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.startsWith('192.168.')) {
+      return '/api/data';
+    }
+    return HOME_PC_API;
+  }
+
+  function countUserRecords(d) {
+    if (!d) return 0;
+    const txLen = Array.isArray(d.transactions) ? d.transactions.length : 0;
+    const invLen = Array.isArray(d.invoices) ? d.invoices.length : 0;
+    return txLen + invLen * 10; // weight invoices strongly so a dataset with invoices is never overwritten by one with 0 invoices
+  }
+
   async function syncWithServerOnStartup() {
     if (location.protocol === 'file:') {
       updateSyncBadge('local', '💻 File Locale');
       return;
     }
     try {
-      const res = await fetch('/api/data', { cache: 'no-store' });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2200);
+      const res = await fetch(getApiUrl(), { cache: 'no-store', signal: controller.signal });
+      clearTimeout(timeoutId);
       if (!res.ok) throw new Error('No API');
       const serverData = await res.json();
       if (!serverData || !Array.isArray(serverData.transactions)) return;
 
+      const localInvLen = state.data && Array.isArray(state.data.invoices) ? state.data.invoices.length : 0;
+      const serverInvLen = Array.isArray(serverData.invoices) ? serverData.invoices.length : 0;
+      const localScore = countUserRecords(state.data);
+      const serverScore = countUserRecords(serverData);
+
       const localTime = state.data && state.data.exportedAt ? new Date(state.data.exportedAt).getTime() : 0;
       const serverTime = serverData.exportedAt ? new Date(serverData.exportedAt).getTime() : 0;
-      const localCount = state.data ? state.data.transactions.length + (state.data.invoices ? state.data.invoices.length : 0) : 0;
-      const serverCount = serverData.transactions.length + (serverData.invoices ? serverData.invoices.length : 0);
 
-      // If local device has newer changes made while offline (or already has invoices just created), push to PC server (J: and D:)
-      if (localTime > serverTime || localCount > serverCount) {
+      // Never overwrite local invoices with an empty server invoice list!
+      if (localInvLen > serverInvLen || localScore > serverScore || (localScore === serverScore && localTime > serverTime)) {
         await pushDataToServer();
       } else {
-        // Pull newer data from PC server
         state.data = serverData;
         ensureDataIntegrity();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
         initYearSelector();
         renderAll();
-        updateSyncBadge('synced', '🟢 Sync PC (J: + D:)');
+        updateSyncBadge('synced', '🟢 Sync Casa (J: + D:)');
       }
     } catch (e) {
-      updateSyncBadge('local', '📱 Salvato sul tuo Dispositivo');
+      updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
     }
   }
 
   async function pushDataToServer() {
     if (location.protocol === 'file:') return;
     try {
-      updateSyncBadge('syncing', '🔄 Salvataggio PC...');
-      const res = await fetch('/api/data', {
+      updateSyncBadge('syncing', '🔄 Sync PC...');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2200);
+      const res = await fetch(getApiUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state.data)
+        body: JSON.stringify(state.data),
+        signal: controller.signal
       });
+      clearTimeout(timeoutId);
       if (res.ok) {
-        updateSyncBadge('synced', '🟢 Sync PC (J: + D:)');
+        updateSyncBadge('synced', '🟢 Sync Casa (J: + D:)');
       } else {
-        updateSyncBadge('local', '📱 Salvato su Telefono');
+        updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
       }
     } catch (e) {
-      updateSyncBadge('local', '📱 Salvato su Telefono');
+      updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
     }
   }
 
@@ -204,7 +203,7 @@
       state.data.exportedAt = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
       pushDataToServer();
-      if (showNotification) showToast('✅ Salvato sul tuo Dispositivo');
+      if (showNotification) showToast('✅ Salvato su Telefono + PC (J: e D:)');
     } catch (e) {
       console.error('Errore salvataggio localStorage:', e);
       showToast('⚠️ Errore salvataggio memoria');
@@ -886,10 +885,10 @@
     document.getElementById('invYearLabel').textContent = state.selectedYear;
 
     const ts = state.data.taxSettings;
-    // Get paid F24 for the current selectedYear (auto-carryover from previous year if not manually overridden for this year)
+    // Get paid F24 breakdown for the current selectedYear (auto-carryover from previous year)
     if (!state.data.taxPaidByYear) {
       state.data.taxPaidByYear = {
-        2026: { june: 1290.73, nov: 1059.74 }
+        2026: { june: { inps: 0, imposta: 0, saldoPrev: 0, credito: 0 }, nov: { inps: 0, imposta: 0 } }
       };
     }
 
@@ -903,37 +902,38 @@
       const impNetto = Math.max(0, impLordo - inps);
       const irpef = impNetto * ((Number(ts.irpefRate) || 5) / 100);
       const totComp = inps + irpef;
-      const acc1 = inps * 0.40 + irpef * 0.40;
-      const acc2 = inps * 0.40 + irpef * 0.60;
+      // Regola commercialista: acconto INPS = 80% (40% giu + 40% nov), acconto imposta = 100% (50% giu + 50% nov)
+      const acc1 = inps * 0.40 + irpef * 0.50;
+      const acc2 = inps * 0.40 + irpef * 0.50;
       return { fatt, impLordo, inps, irpef, totComp, acc1, acc2, count: yrInvs.length };
     }
 
-    // If user switches to 2027 (or any future year) and hasn't manually set paid F24 for 2027 yet,
-    // automatically carry over the 1st and 2nd Acconto calculated from the previous year (2026)!
+    // Auto-carryover: switching to 2027 imports the acconti computed on 2026
     if (!state.data.taxPaidByYear[state.selectedYear]) {
       const prevSummary = computeYearTaxSummary(state.selectedYear - 1);
       if (prevSummary.count > 0) {
         state.data.taxPaidByYear[state.selectedYear] = {
-          june: Math.round(prevSummary.acc1 * 100) / 100,
-          nov: Math.round(prevSummary.acc2 * 100) / 100
+          june: { inps: Math.round(prevSummary.inps * 0.40 * 100) / 100, imposta: Math.round(prevSummary.irpef * 0.50 * 100) / 100, saldoPrev: Math.round(Math.max(0, prevSummary.inps - prevSummary.inps * 0.80) * 100) / 100, credito: 0 },
+          nov: { inps: Math.round(prevSummary.inps * 0.40 * 100) / 100, imposta: Math.round(prevSummary.irpef * 0.50 * 100) / 100 }
         };
       } else {
-        state.data.taxPaidByYear[state.selectedYear] = {
-          june: Number(ts.paidJune) || 0,
-          nov: Number(ts.paidNov) || 0
-        };
+        state.data.taxPaidByYear[state.selectedYear] = { june: { inps: 0, imposta: 0, saldoPrev: 0, credito: 0 }, nov: { inps: 0, imposta: 0 } };
       }
     }
 
-    const currentYearPaid = state.data.taxPaidByYear[state.selectedYear];
-    ts.paidJune = currentYearPaid.june;
-    ts.paidNov = currentYearPaid.nov;
+    const curPaid = state.data.taxPaidByYear[state.selectedYear];
+    ts.june = curPaid.june;
+    ts.nov = curPaid.nov;
 
     document.getElementById('taxCoeff').value = ts.coeff;
     document.getElementById('taxIrpefRate').value = ts.irpefRate;
     document.getElementById('taxInpsRate').value = ts.inpsRate;
-    document.getElementById('taxPaidJune').value = currentYearPaid.june;
-    document.getElementById('taxPaidNov').value = currentYearPaid.nov;
+    document.getElementById('taxJuneInps').value = ts.june.inps;
+    document.getElementById('taxJuneImp').value = ts.june.imposta;
+    document.getElementById('taxJuneSaldo').value = ts.june.saldoPrev;
+    document.getElementById('taxJuneCredito').value = ts.june.credito;
+    document.getElementById('taxNovInps').value = ts.nov.inps;
+    document.getElementById('taxNovImp').value = ts.nov.imposta;
 
     // Filter invoices for selectedYear
     const yearInvoices = state.data.invoices.filter(
@@ -946,39 +946,39 @@
     const fatturatoImponibile = yearInvoices.reduce((s, i) => s + (Number(i.amount) || 0), 0);
     const bolliTotali = yearInvoices.reduce((s, i) => s + (Number(i.stamp) || 0), 0);
 
-    // Calcolo Ufficiale Commercialista Regime Forfettario (ATECO 68.32.00 - Amministratore di Condominio):
-    // 1) Reddito Imponibile Lordo = Fatturato * 86%
+    // Calcolo Ufficiale dal PDF F24 (Regime Forfettario ATECO 68.32.00):
     const redditoImponibile = fatturatoImponibile * ((Number(ts.coeff) || 86) / 100);
-
-    // 2) Contributi INPS Gestione Separata (26,07% sul Reddito Imponibile 86%)
     const inpsDovuta = redditoImponibile * ((Number(ts.inpsRate) || 26.07) / 100);
 
-    // 3) Deduzione INPS per l'Imposta Sostitutiva (5%)
-    const imponibileNettoIrpef = Math.max(0, redditoImponibile - inpsDovuta);
-    const impostaSostitutiva = imponibileNettoIrpef * ((Number(ts.irpefRate) || 5) / 100);
+    // Deduzione INPS per l'imposta: criterio di cassa (contributi VERSATI nell'anno 2026)
+    // = acconti INPS 2026 (giu+nov) + saldo INPS 2025 pagato a giugno 2026
+    const inpsPagataNellAnno = (Number(ts.june.inps) || 0) + (Number(ts.june.saldoPrev) || 0) + (Number(ts.nov.inps) || 0);
+    const imponibileNettoIrpef = Math.max(0, redditoImponibile - inpsPagataNellAnno);
+    const impostaDovuta = imponibileNettoIrpef * ((Number(ts.irpefRate) || 5) / 100);
 
-    // Totale Tasse + INPS di competenza dell'anno
-    const totaleTasseCompetenza = impostaSostitutiva + inpsDovuta;
+    const totaleTasseCompetenza = impostaDovuta + inpsDovuta;
 
-    // Totale Acconti già versati nel corso dell'anno (1° Acconto Giugno + 2° Acconto Novembre 1.059,74 €)
-    const totaleAccontiVersati = (Number(ts.paidJune) || 0) + (Number(ts.paidNov) || 0);
+    // Acconti già versati per l'anno in corso (dal PDF F24):
+    const accontiInpsVersati = (Number(ts.june.inps) || 0) + (Number(ts.nov.inps) || 0);
+    const accontiImpostaVersati = (Number(ts.june.imposta) || 0) + (Number(ts.nov.imposta) || 0);
+    const totaleAccontiVersati = accontiInpsVersati + accontiImpostaVersati;
 
-    // SALDO ANNO CORRENTE da pagare a Giugno dell'anno prossimo:
-    const saldoAnnoCorrente = Math.max(0, totaleTasseCompetenza - totaleAccontiVersati);
+    // SALDO ANNO CORRENTE (spaccato INPS + Imposta come fa il commercialista):
+    const saldoInps = Math.max(0, inpsDovuta - accontiInpsVersati);
+    const saldoImposta = Math.max(0, impostaDovuta - accontiImpostaVersati);
+    const saldoAnnoCorrente = saldoInps + saldoImposta;
     const eventualeCredito = Math.max(0, totaleAccontiVersati - totaleTasseCompetenza);
 
-    // ACCONTI PER L'ANNO PROSSIMO (Regole Ufficiali Agenzia delle Entrate & INPS):
-    // - INPS Gestione Separata: l'acconto complessivo è l'80% del contributo dovuto (40% a Giugno + 40% a Novembre)
-    // - Imposta Sostitutiva (5%): l'acconto complessivo è il 100% dell'imposta dovuta (40% a Giugno + 60% a Novembre per soggetti ISA/Forfettari, o 50%+50%)
+    // ACCONTI ANNO PROSSIMO (regole commercialista dai PDF):
+    // - INPS: 80% del dovuto, diviso 40% a Giugno + 40% a Novembre
+    // - Imposta: 100% del dovuto, diviso 50% a Giugno + 50% a Novembre
     const accontoInpsGiugno = inpsDovuta * 0.40;
     const accontoInpsNovembre = inpsDovuta * 0.40;
-
-    const accontoImpostaGiugno = impostaSostitutiva * 0.40;
-    const accontoImpostaNovembre = impostaSostitutiva * 0.60;
+    const accontoImpostaGiugno = impostaDovuta * 0.50;
+    const accontoImpostaNovembre = impostaDovuta * 0.50;
 
     const primoAccontoGiugno = accontoInpsGiugno + accontoImpostaGiugno;
     const secondoAccontoNovembre = accontoInpsNovembre + accontoImpostaNovembre;
-    const totaleAccontiAnnoProssimo = primoAccontoGiugno + secondoAccontoNovembre;
 
     const totaleScadenzaGiugno = Math.max(0, saldoAnnoCorrente + primoAccontoGiugno - eventualeCredito);
     const totaleComplessivoF24AnnoProssimo = totaleScadenzaGiugno + secondoAccontoNovembre;
@@ -997,19 +997,15 @@
       <div class="kpi-card">
         <div class="kpi-label">🏛️ TOTALE COMPETENZA ${state.selectedYear}</div>
         <div class="kpi-value" style="color:var(--expense);">${fmtEuro(totaleTasseCompetenza)}</div>
-        <div class="kpi-sub">Imposta Sost. (${ts.irpefRate}%): <b>${fmtEuro(impostaSostitutiva)}</b></div>
+        <div class="kpi-sub">Imposta Sost. (${ts.irpefRate}%): <b>${fmtEuro(impostaDovuta)}</b></div>
         <div class="kpi-sub">INPS (${ts.inpsRate}%): <b>${fmtEuro(inpsDovuta)}</b></div>
       </div>
 
       <div class="kpi-card">
         <div class="kpi-label">⚖️ SALDO ${state.selectedYear} (SCALATI ACCONTI)</div>
         <div class="kpi-value" style="color:var(--debt);">${fmtEuro(saldoAnnoCorrente)}</div>
-        <div class="kpi-sub">Già versati (Giu+Nov): <b>${fmtEuro(totaleAccontiVersati)}</b></div>
-        <div class="kpi-sub">${
-          eventualeCredito > 0
-            ? `<b style="color:var(--income);">Credito di ${fmtEuro(eventualeCredito)}!</b>`
-            : `Restano da saldare a Giugno ${nextYear}`
-        }</div>
+        <div class="kpi-sub">Saldo INPS: <b>${fmtEuro(saldoInps)}</b></div>
+        <div class="kpi-sub">Saldo Imposta: <b>${fmtEuro(saldoImposta)}</b></div>
       </div>
 
       <div class="kpi-card">
@@ -1029,7 +1025,8 @@
         <div style="font-size:0.75rem; font-weight:800; color:var(--text-muted);">📅 1. SALDO ${state.selectedYear} (GIUGNO ${nextYear})</div>
         <div style="font-size:1.45rem; font-weight:800; color:var(--expense); margin:4px 0;">${fmtEuro(saldoAnnoCorrente)}</div>
         <div style="font-size:0.78rem; color:var(--text-muted); line-height:1.45;">
-          È la differenza tra il totale tasse ${state.selectedYear} (<b>${fmtEuro(totaleTasseCompetenza)}</b>) meno i <b>${fmtEuro(totaleAccontiVersati)}</b> che hai già pagato quest'anno (1.290,73 € + 1.059,74 €).
+          • Saldo INPS ${state.selectedYear} (cod. 5500): <b>${fmtEuro(saldoInps)}</b> — Dovuta ${fmtEuro(inpsDovuta)} − acconti ${fmtEuro(accontiInpsVersati)}<br/>
+          • Saldo Imposta (cod. 1792): <b>${fmtEuro(saldoImposta)}</b> — Dovuta ${fmtEuro(impostaDovuta)} − acconti ${fmtEuro(accontiImpostaVersati)}
         </div>
       </div>
 
@@ -1038,8 +1035,8 @@
         <div style="font-size:1.45rem; font-weight:800; color:var(--debt); margin:4px 0;">${fmtEuro(primoAccontoGiugno)}</div>
         <div style="font-size:0.78rem; color:var(--text-muted); line-height:1.45;">
           • 1° Acconto INPS (40%): <b>${fmtEuro(accontoInpsGiugno)}</b><br/>
-          • 1° Acconto Imposta 5% (40%): <b>${fmtEuro(accontoImpostaGiugno)}</b><br/>
-          <i>(Se pagato insieme al Saldo ${state.selectedYear} di ${fmtEuro(saldoAnnoCorrente)} fa ${fmtEuro(totaleScadenzaGiugno)}, rateizzabile in 6 rate da ${fmtEuro(totaleScadenzaGiugno / 6)}/mese)</i>
+          • 1° Acconto Imposta 5% (50%): <b>${fmtEuro(accontoImpostaGiugno)}</b><br/>
+          <i>(Somma col Saldo = ${fmtEuro(totaleScadenzaGiugno)}, rateizzabile in 6 rate da ${fmtEuro(totaleScadenzaGiugno / 6)}/mese)</i>
         </div>
       </div>
 
@@ -1048,7 +1045,7 @@
         <div style="font-size:1.45rem; font-weight:800; color:var(--primary); margin:4px 0;">${fmtEuro(secondoAccontoNovembre)}</div>
         <div style="font-size:0.78rem; color:var(--text-muted); line-height:1.45;">
           • 2° Acconto INPS (40%): <b>${fmtEuro(accontoInpsNovembre)}</b><br/>
-          • 2° Acconto Imposta 5% (60%): <b>${fmtEuro(accontoImpostaNovembre)}</b>
+          • 2° Acconto Imposta 5% (50%): <b>${fmtEuro(accontoImpostaNovembre)}</b>
         </div>
       </div>
     `;
@@ -1530,40 +1527,33 @@
       });
     });
 
-    // Tax simulator live parameters
-    ['taxCoeff', 'taxIrpefRate', 'taxInpsRate', 'taxPaidJune', 'taxPaidNov'].forEach((id) => {
+    // Tax simulator live parameters (scomposizione F24 dai PDF)
+    ['taxCoeff', 'taxIrpefRate', 'taxInpsRate', 'taxJuneInps', 'taxJuneImp', 'taxJuneSaldo', 'taxJuneCredito', 'taxNovInps', 'taxNovImp'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('input', () => {
-          const jVal = parseFloat(document.getElementById('taxPaidJune').value) || 0;
-          const nVal = parseFloat(document.getElementById('taxPaidNov').value) || 0;
           state.data.taxSettings = {
             coeff: parseFloat(document.getElementById('taxCoeff').value) || 0,
             irpefRate: parseFloat(document.getElementById('taxIrpefRate').value) || 0,
             inpsRate: parseFloat(document.getElementById('taxInpsRate').value) || 0,
-            paidJune: jVal,
-            paidNov: nVal
+            june: {
+              inps: parseFloat(document.getElementById('taxJuneInps').value) || 0,
+              imposta: parseFloat(document.getElementById('taxJuneImp').value) || 0,
+              saldoPrev: parseFloat(document.getElementById('taxJuneSaldo').value) || 0,
+              credito: parseFloat(document.getElementById('taxJuneCredito').value) || 0
+            },
+            nov: {
+              inps: parseFloat(document.getElementById('taxNovInps').value) || 0,
+              imposta: parseFloat(document.getElementById('taxNovImp').value) || 0
+            }
           };
           if (!state.data.taxPaidByYear) state.data.taxPaidByYear = {};
-          state.data.taxPaidByYear[state.selectedYear] = { june: jVal, nov: nVal };
+          state.data.taxPaidByYear[state.selectedYear] = JSON.parse(JSON.stringify(state.data.taxSettings));
           saveData(false);
           renderTaxesView();
         });
       }
     });
-
-    const btnEstJune = document.getElementById('btnAutoEstimateJune');
-    if (btnEstJune) {
-      btnEstJune.addEventListener('click', () => {
-        const novVal = parseFloat(document.getElementById('taxPaidNov').value) || 1059.74;
-        // Calculate theoretical ratio between June (40% INPS + 40% IRPEF) and Nov (40% INPS + 60% IRPEF)
-        const estJune = Math.round(novVal * 0.9298 * 100) / 100;
-        document.getElementById('taxPaidJune').value = estJune;
-        state.data.taxSettings.paidJune = estJune;
-        saveData(true);
-        renderTaxesView();
-      });
-    }
 
     // Invoice buttons
     document.getElementById('btnNewInvoice').addEventListener('click', () => openInvModal(null));
@@ -1614,7 +1604,9 @@
       if (confirm('Vuoi eliminare questa fattura dal simulatore fiscale?')) {
         state.data.invoices = state.data.invoices.filter((i) => i.id !== id);
         document.getElementById('invModal').classList.remove('open');
+        state.data.explicitInvoiceClear = true;
         saveData(true);
+        delete state.data.explicitInvoiceClear;
         renderTaxesView();
       }
     });
@@ -1668,7 +1660,9 @@
         }
       });
 
+      state.data.explicitInvoiceClear = true;
       saveData(false);
+      delete state.data.explicitInvoiceClear;
       showToast('✅ Compensi condomini importati nel simulatore tasse!');
       renderTaxesView();
     });
@@ -1865,7 +1859,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Salvataggio_Contabilita_${dateTag}.json`;
+      a.download = `Salvataggio_Contabilita_Giuseppe_${dateTag}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('📥 File di salvataggio scaricato!');
@@ -1915,7 +1909,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Transazioni_Contabilita_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `Transazioni_Giuseppe_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('📊 File CSV per Excel scaricato!');
@@ -1924,15 +1918,35 @@
     document.getElementById('btnResetOriginal').addEventListener('click', () => {
       if (
         confirm(
-          'Vuoi ricaricare i dati iniziali estratti dal file Excel 2026? Eventuali modifiche non esportate andranno perse.'
+          'Vuoi ricaricare i dati iniziali? Eventuali modifiche non esportate andranno perse.'
         )
       ) {
-        state.data = JSON.parse(JSON.stringify(window.DEFAULT_CONTABILITA_DATA));
-        ensureDataIntegrity();
-        saveData(false);
-        initYearSelector();
-        renderAll();
-        showToast('🔄 Dati originali Excel 2026 ripristinati!');
+        if (window.ENCRYPTED_CONTABILITA_B64) {
+          // GitHub PWA version: decrypt the real dataset with the saved PIN
+          const savedPin = localStorage.getItem('contabilita_ga_pin_v1') || prompt('Inserisci il tuo PIN per ricaricare i dati:');
+          if (!savedPin) return;
+          decryptPayloadWithPin(savedPin).then((unlocked) => {
+            if (unlocked) {
+              localStorage.setItem('contabilita_ga_pin_v1', savedPin);
+              state.data = JSON.parse(JSON.stringify(unlocked));
+              ensureDataIntegrity();
+              saveData(false);
+              initYearSelector();
+              renderAll();
+              showToast('🔄 Dati originali ripristinati!');
+              syncWithServerOnStartup();
+            } else {
+              alert('PIN errato: impossibile ripristinare.');
+            }
+          });
+        } else {
+          state.data = JSON.parse(JSON.stringify(window.DEFAULT_CONTABILITA_DATA));
+          ensureDataIntegrity();
+          saveData(false);
+          initYearSelector();
+          renderAll();
+          showToast('🔄 Dati originali Excel 2026 ripristinati!');
+        }
       }
     });
   }
@@ -1947,30 +1961,6 @@
   initYearSelector();
   initEvents();
   renderAll();
-
-  const greetEl = document.getElementById('headerGreeting');
-  function refreshOwnerGreeting() {
-    if (!greetEl) return;
-    const ownerName = (state.data && state.data.owner && state.data.owner !== 'Famiglia') ? state.data.owner : '';
-    if (ownerName) {
-      greetEl.innerHTML = 'Ciao, ' + ownerName + '! 👋 <span style="font-size:0.7rem; opacity:0.65;">✏️</span>';
-    } else {
-      greetEl.innerHTML = 'Bentornato/a! 👋 <span style="font-size:0.72rem; font-weight:600; opacity:0.75;">✏️ (Tocca per mettere il tuo nome)</span>';
-    }
-  }
-  if (greetEl) {
-    greetEl.addEventListener('click', () => {
-      const current = (state.data && state.data.owner !== 'Famiglia') ? state.data.owner : '';
-      const nuovo = prompt("Inserisci il tuo Nome (verrà mostrato in alto nell'app):", current);
-      if (nuovo !== null) {
-        state.data.owner = nuovo.trim() || 'Famiglia';
-        saveData(true);
-        refreshOwnerGreeting();
-      }
-    });
-  }
-  refreshOwnerGreeting();
-
   syncWithServerOnStartup();
 
   const syncBadgeEl = document.getElementById('syncStatusBadge');
