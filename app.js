@@ -1,4 +1,34 @@
 (function () {
+  // Blocco con PIN per la versione online (github.io). Nel codice c'è solo l'impronta del PIN, non il PIN.
+  (function bloccoPin() {
+    const gate = document.getElementById('pinGate');
+    if (!gate) return;
+    if (!/github\.io$/.test(location.hostname)) return; // sul PC di casa niente PIN
+    const IMPRONTA = '697d4c4892dc784dfefc93a94d3e851e4258ac4d6e3768e6f04dc7744601bad4';
+    const CHIAVE = 'contabilita_pin_ok_v2';
+    if (localStorage.getItem(CHIAVE) === IMPRONTA) return;
+    gate.style.display = 'flex';
+    const form = document.getElementById('pinForm');
+    const inp = document.getElementById('pinInput');
+    const err = document.getElementById('pinError');
+    async function impronta(pin) {
+      const dati = new TextEncoder().encode('anello-contabilita:' + pin);
+      const h = await crypto.subtle.digest('SHA-256', dati);
+      return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+    }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if ((await impronta((inp.value || '').trim())) === IMPRONTA) {
+        localStorage.setItem(CHIAVE, IMPRONTA);
+        gate.style.display = 'none';
+      } else {
+        err.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+      }
+    });
+  })();
+
   const STORAGE_KEY = 'contabilita_giuseppe_anello_v2';
   const STYLE_KEY = 'contabilita_style_v2';
 
@@ -65,7 +95,8 @@
     if (!Array.isArray(state.data.invoices)) {
       state.data.invoices = [];
     }
-    if (!state.data.taxSettings || state.data.taxSettings.f24JuneTotal === undefined) {
+    // Prima le impostazioni tasse venivano rimesse ai valori di partenza a ogni avvio: ora solo se mancano
+    if (!state.data.taxSettings || state.data.taxSettings.coeff === undefined) {
       // Scomposizione REALE dai PDF F24 (22/06/2026 e 30/11/2026)
       state.data.taxSettings = {
         coeff: 86,
@@ -102,6 +133,82 @@
     }
   }
 
+  /* ===== SINCRONIZZAZIONE SICURA (02/12/2026) =====
+     1) Le spese e le fatture si UNISCONO per codice (id): non vince più "chi ne ha di più".
+        Ogni movimento modificato riceve l'ora della modifica (updatedAt): in caso di conflitto vince la modifica più recente.
+        I movimenti cancellati finiscono in deletedIds, così non "risorgono" dall'altro dispositivo.
+     2) Un'app che parte con la memoria vuota mostra i dati iniziali ma NON li manda mai al PC
+        (_predefiniti = true): prima prende i dati dal PC, oppure aspetta che si importi un backup. */
+  let ultimoSalvato = new Map();
+
+  function firmaRecord(r) {
+    const c = Object.assign({}, r);
+    delete c.updatedAt;
+    return JSON.stringify(c);
+  }
+
+  function fotografa() {
+    ultimoSalvato = new Map();
+    (state.data.transactions || []).forEach((r) => ultimoSalvato.set('t:' + r.id, firmaRecord(r)));
+    (state.data.invoices || []).forEach((r) => ultimoSalvato.set('i:' + r.id, firmaRecord(r)));
+  }
+
+  // Segna l'ora sui movimenti nuovi/modificati e ricorda quelli cancellati
+  function timbra() {
+    const ora = Date.now();
+    const visti = new Set();
+    [['t', state.data.transactions || []], ['i', state.data.invoices || []]].forEach(([k, lista]) => {
+      lista.forEach((r) => {
+        const chiave = k + ':' + r.id;
+        visti.add(chiave);
+        if (ultimoSalvato.get(chiave) !== firmaRecord(r)) r.updatedAt = ora;
+      });
+    });
+    const morti = new Set(state.data.deletedIds || []);
+    ultimoSalvato.forEach((_, chiave) => {
+      if (!visti.has(chiave)) morti.add(chiave.slice(2));
+    });
+    state.data.deletedIds = [...morti];
+  }
+
+  function tempoDati(d) {
+    return d && d.exportedAt ? new Date(d.exportedAt).getTime() || 0 : 0;
+  }
+
+  function unisciPerId(listaVecchia, listaNuova, morti) {
+    const m = new Map();
+    [...(listaVecchia || []), ...(listaNuova || [])].forEach((r) => {
+      if (!r || !r.id || morti.has(r.id)) return;
+      const prima = m.get(r.id);
+      // a parità di ora vince la lista del salvataggio più recente (è la seconda)
+      if (!prima || (Number(r.updatedAt) || 0) >= (Number(prima.updatedAt) || 0)) m.set(r.id, r);
+    });
+    return [...m.values()];
+  }
+
+  // Unisce due salvataggi senza perdere niente
+  function unisciDati(a, b) {
+    const nuovo = tempoDati(b) >= tempoDati(a) ? b : a;
+    const vecchio = nuovo === a ? b : a;
+    const out = JSON.parse(JSON.stringify(nuovo)); // impostazioni, budget e tasse dal salvataggio più recente
+    const morti = new Set([...(a.deletedIds || []), ...(b.deletedIds || [])]);
+    out.transactions = unisciPerId(vecchio.transactions, nuovo.transactions, morti)
+      .sort((x, y) => (x.date || '').localeCompare(y.date || '') || String(x.id).localeCompare(String(y.id)));
+    out.invoices = unisciPerId(vecchio.invoices, nuovo.invoices, morti);
+    // categorie: tutte quelle dei due salvataggi (per lo stesso codice vale la più recente)
+    const cat = new Map();
+    [...(vecchio.categories || []), ...(nuovo.categories || [])].forEach((c) => c && c.id && cat.set(c.id, c));
+    out.categories = [...cat.values()];
+    out.deletedIds = [...morti];
+    out.exportedAt = new Date(Math.max(tempoDati(a), tempoDati(b)) || Date.now()).toISOString();
+    delete out._predefiniti;
+    return out;
+  }
+
+  function salvaInMemoria() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+  }
+
   function loadData() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -110,15 +217,19 @@
         if (parsed && Array.isArray(parsed.categories) && Array.isArray(parsed.transactions)) {
           state.data = parsed;
           ensureDataIntegrity();
+          fotografa();
           return;
         }
       }
     } catch (e) {
       console.error('Errore lettura localStorage:', e);
     }
+    // Memoria vuota: dati iniziali SOLO da mostrare, mai da mandare al PC
     state.data = JSON.parse(JSON.stringify(window.DEFAULT_CONTABILITA_DATA));
+    state.data._predefiniti = true;
     ensureDataIntegrity();
-    saveData(false);
+    fotografa();
+    salvaInMemoria();
   }
 
   const HOME_PC_API = 'http://192.168.1.131:8095/api/data';
@@ -137,71 +248,93 @@
     return txLen + invLen * 10; // weight invoices strongly so a dataset with invoices is never overwritten by one with 0 invoices
   }
 
+  function confrontabile(d) {
+    if (!d) return '';
+    const c = Object.assign({}, d);
+    delete c.exportedAt;
+    delete c._predefiniti;
+    return JSON.stringify(c);
+  }
+
+  let sincInCorso = null;
+  let sincDiNuovo = false;
+
+  // Prende i dati del PC, li unisce a quelli di qui e rimanda al PC l'unione (solo se serve)
   async function syncWithServerOnStartup() {
     if (location.protocol === 'file:') {
       updateSyncBadge('local', '💻 File Locale');
       return;
     }
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2200);
-      const res = await fetch(getApiUrl(), { cache: 'no-store', signal: controller.signal });
-      clearTimeout(timeoutId);
-      if (!res.ok) throw new Error('No API');
-      const serverData = await res.json();
-      if (!serverData || !Array.isArray(serverData.transactions)) return;
+    if (sincInCorso) { sincDiNuovo = true; return sincInCorso; }
+    sincInCorso = (async () => {
+      try {
+        updateSyncBadge('syncing', '🔄 Sync PC...');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch(getApiUrl(), { cache: 'no-store', signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('No API');
+        const serverData = await res.json();
+        if (!serverData || !Array.isArray(serverData.transactions) || !Array.isArray(serverData.categories)) throw new Error('Dati PC non validi');
 
-      const localInvLen = state.data && Array.isArray(state.data.invoices) ? state.data.invoices.length : 0;
-      const serverInvLen = Array.isArray(serverData.invoices) ? serverData.invoices.length : 0;
-      const localScore = countUserRecords(state.data);
-      const serverScore = countUserRecords(serverData);
+        let risultato;
+        if (state.data._predefiniti) {
+          // memoria vuota: si prendono i dati del PC così come sono, senza mandare niente
+          risultato = serverData;
+        } else {
+          risultato = unisciDati(state.data, serverData);
+        }
+        delete risultato._predefiniti;
 
-      const localTime = state.data && state.data.exportedAt ? new Date(state.data.exportedAt).getTime() : 0;
-      const serverTime = serverData.exportedAt ? new Date(serverData.exportedAt).getTime() : 0;
+        if (confrontabile(risultato) !== confrontabile(serverData)) {
+          const c2 = new AbortController();
+          const t2 = setTimeout(() => c2.abort(), 4000);
+          const r2 = await fetch(getApiUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(risultato),
+            signal: c2.signal
+          });
+          clearTimeout(t2);
+          if (!r2.ok) throw new Error('Salvataggio PC non riuscito');
+        }
 
-      // Never overwrite local invoices with an empty server invoice list!
-      if (localInvLen > serverInvLen || localScore > serverScore || (localScore === serverScore && localTime > serverTime)) {
-        await pushDataToServer();
-      } else {
-        state.data = serverData;
+        const cambiato = confrontabile(risultato) !== confrontabile(state.data);
+        state.data = risultato;
         ensureDataIntegrity();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-        initYearSelector();
-        renderAll();
+        fotografa();
+        salvaInMemoria();
+        if (cambiato) {
+          initYearSelector();
+          renderAll();
+        }
         updateSyncBadge('synced', '🟢 Sync Casa (J: + D:)');
+      } catch (e) {
+        updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
       }
-    } catch (e) {
-      updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
+    })();
+    try {
+      await sincInCorso;
+    } finally {
+      sincInCorso = null;
+      if (sincDiNuovo) { sincDiNuovo = false; syncWithServerOnStartup(); }
     }
   }
 
-  async function pushDataToServer() {
-    if (location.protocol === 'file:') return;
-    try {
-      updateSyncBadge('syncing', '🔄 Sync PC...');
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2200);
-      const res = await fetch(getApiUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state.data),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      if (res.ok) {
-        updateSyncBadge('synced', '🟢 Sync Casa (J: + D:)');
-      } else {
-        updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
-      }
-    } catch (e) {
-      updateSyncBadge('local', '📱 Autonomo (Memoria Telefono)');
-    }
+  let timerSinc = null;
+  function pushDataToServer() {
+    // mai mandare al PC i dati iniziali di un'app partita vuota
+    if (location.protocol === 'file:' || state.data._predefiniti) return;
+    clearTimeout(timerSinc);
+    timerSinc = setTimeout(syncWithServerOnStartup, 600);
   }
 
   function saveData(showNotification = false) {
     try {
+      timbra();
       state.data.exportedAt = new Date().toISOString();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      fotografa();
+      salvaInMemoria();
       pushDataToServer();
       if (showNotification) showToast('✅ Salvato su Telefono + PC (J: e D:)');
     } catch (e) {
@@ -1877,12 +2010,18 @@
         try {
           const parsed = JSON.parse(ev.target.result);
           if (parsed && Array.isArray(parsed.categories) && Array.isArray(parsed.transactions)) {
-            state.data = parsed;
+            const eraVuota = !!state.data._predefiniti;
+            // App appena installata: si prendono i dati del file. Altrimenti si UNISCONO, senza perdere niente.
+            state.data = eraVuota ? parsed : unisciDati(state.data, parsed);
+            delete state.data._predefiniti;
             ensureDataIntegrity();
-            saveData(false);
+            fotografa();
+            state.data.exportedAt = new Date().toISOString();
+            salvaInMemoria();
+            pushDataToServer();
             initYearSelector();
             renderAll();
-            showToast('✅ Salvataggio ripristinato con successo!');
+            showToast(eraVuota ? '✅ Dati caricati dal file!' : '✅ Dati del file uniti a quelli di questo dispositivo!');
           } else {
             alert('Il file selezionato non è un file di salvataggio valido.');
           }
@@ -1929,8 +2068,10 @@
             if (unlocked) {
               localStorage.setItem('contabilita_ga_pin_v1', savedPin);
               state.data = JSON.parse(JSON.stringify(unlocked));
+              state.data._predefiniti = true; // non viene mandato al PC
               ensureDataIntegrity();
-              saveData(false);
+              fotografa();
+              salvaInMemoria();
               initYearSelector();
               renderAll();
               showToast('🔄 Dati originali ripristinati!');
@@ -1940,12 +2081,17 @@
             }
           });
         } else {
+          // Dati iniziali solo su questo dispositivo: NON vengono mandati al PC.
+          // Se il PC è raggiungibile, la sincronizzazione riprende subito i dati del PC.
           state.data = JSON.parse(JSON.stringify(window.DEFAULT_CONTABILITA_DATA));
+          state.data._predefiniti = true;
           ensureDataIntegrity();
-          saveData(false);
+          fotografa();
+          salvaInMemoria();
           initYearSelector();
           renderAll();
-          showToast('🔄 Dati originali Excel 2026 ripristinati!');
+          showToast('🔄 Dati iniziali caricati (il PC non viene toccato)');
+          syncWithServerOnStartup();
         }
       }
     });
