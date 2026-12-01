@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generatore Avvisi Condominio</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icona-180.png">
+<link rel="apple-touch-icon" href="icona-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Avvisi">
+<meta name="theme-color" content="#1d4ed8">
+<style>
+  :root{
+    --bg:#f3f4f6; --panel:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#1d4ed8; --accent-soft:#dbeafe; --warn:#92400e; --warn-bg:#fef3c7; --ok:#065f46; --ok-bg:#d1fae5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+  header.app{background:#111827;color:#fff;padding:10px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  header.app h1{font-size:17px;margin:0;font-weight:600}
+  nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
+  nav.tabs button{background:transparent;color:#d1d5db;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:14px}
+  nav.tabs button.on{background:#374151;color:#fff}
+  main{padding:16px}
+  section.tab{display:none} section.tab.on{display:block}
+  .layout{display:grid;grid-template-columns:430px 1fr;gap:16px;align-items:start}
+  .layout > *{min-width:0}
+  @media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:600px){
+    main{padding:8px} .card{padding:12px} .campo.half{width:100%}
+    .foglio{padding:0.8cm;min-height:0} header.app{padding:8px 10px;gap:8px} nav.tabs button{padding:6px 9px}
+  }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h2{font-size:16px;margin:0 0 12px}
+  .campi{display:flex;flex-wrap:wrap;gap:10px 12px}
+  .campo{width:100%;display:flex;flex-direction:column;gap:4px}
+  .campo.half{width:calc(50% - 6px)}
+  .campo label{font-size:13px;color:var(--muted);font-weight:600}
+  .campo small{color:var(--muted);font-size:12px}
+  input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%}
+  textarea{resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  label.chk{display:flex;align-items:center;gap:8px;font-size:14px;width:100%;cursor:pointer}
+  label.chk input{width:auto}
+  h3.sez{width:100%;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);margin:8px 0 0;border-top:1px solid var(--line);padding-top:10px}
+  .btn{font:inherit;font-size:14px;border:1px solid #d1d5db;background:#fff;color:var(--text);padding:8px 14px;border-radius:6px;cursor:pointer}
+  .btn:hover{background:#f9fafb}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#1e40af}
+  .btn.danger{color:#b91c1c}
+  .azioni{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .msg{border-radius:8px;padding:9px 12px;margin-bottom:8px;font-size:14px;line-height:1.4}
+  .msg.warn{background:var(--warn-bg);color:var(--warn)}
+  .msg.ok{background:var(--ok-bg);color:var(--ok)}
+  .msg.info{background:var(--accent-soft);color:#1e3a8a}
+  #barraModifica{display:none}
+  .anteprima-wrap{overflow:auto;padding:4px}
+  .foglio{background:#fff;width:21cm;max-width:100%;min-height:29.7cm;margin:0 auto;padding:2cm;box-shadow:0 2px 12px rgba(0,0,0,.12);outline:none}
+  .foglio:focus{box-shadow:0 0 0 2px var(--accent),0 2px 12px rgba(0,0,0,.12)}
+  table.elenco{width:100%;border-collapse:collapse;font-size:14px}
+  table.elenco th,table.elenco td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.elenco th{color:var(--muted);font-size:12px;text-transform:uppercase}
+  .nota{color:var(--muted);font-size:13px;line-height:1.5}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.on{opacity:1}
+
+  @media print{
+    @page{size:A4;margin:2cm}
+    body{background:#fff}
+    header.app,nav,.no-print,#tab-condomini,#tab-studio,#tab-backup{display:none !important}
+    main{padding:0}
+    .layout{display:block}
+    .anteprima-wrap{overflow:visible;padding:0}
+    .foglio{box-shadow:none;width:auto;min-height:0;padding:0;margin:0}
+    .av-vuoto{background:none !important}
+  }
+</style>
+<!-- Stile del foglio: usato sia nell'anteprima sia nel file Word -->
+<style id="stileFoglio">
+  .foglio{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.35;color:#000}
+  .foglio p{margin:0 0 8pt}
+  table.av-int{width:100%;border-collapse:collapse;margin-bottom:26pt}
+  table.av-int td{vertical-align:middle;padding:0}
+  .av-int-centro{text-align:center;font-family:Verdana,sans-serif;font-size:10pt;color:#333399;line-height:1.3}
+  .av-dest{margin-left:9cm;margin-bottom:16pt}
+  .av-invio{font-size:10pt;font-style:italic;margin-bottom:14pt}
+  .av-oggetto{margin:14pt 0}
+  table.av-piede{width:100%;border-collapse:collapse;margin-top:26pt}
+  table.av-piede td{vertical-align:top;padding:0;font-size:12pt;font-weight:bold}
+  .av-conv li{margin-bottom:3pt}
+  .av-odg li{margin-bottom:3pt}
+  .av-delega{padding-top:10pt} /* il salto pagina è solo sul titolo DELEGA: su un div Word lo ripete per ogni riga */
+  .av-delega-tit{text-align:center;font-weight:bold;font-size:14pt;letter-spacing:2pt;margin-bottom:16pt}
+  .av-centro{text-align:center}
+  .av-bac-cond{text-align:center;font-size:13pt;font-weight:bold;margin-bottom:10pt}
+  .av-bac-tit{text-align:center;font-size:20pt;font-weight:bold;margin:0 0 6pt}
+  .av-bac-ogg{text-align:center;font-size:16pt;font-weight:bold;margin-bottom:6pt}
+  .av-bac-corpo{font-weight:bold;line-height:1.2;margin-top:18pt}
+  .av-bac-corpo p{margin:0}
+  .av-vuoto{background:#fde68a}
+</style>
+</head>
+<body>
+
+<header class="app">
+  <h1>Generatore Avvisi Condominio</h1>
+  <nav class="tabs" id="tabs">
+    <button data-tab="avviso" class="on">Nuovo avviso</button>
+    <button data-tab="condomini">Condomini</button>
+    <button data-tab="studio">Dati studio</button>
+    <button data-tab="backup">Backup</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ NUOVO AVVISO ============ -->
+  <section class="tab on" id="tab-avviso">
+    <div class="layout">
+      <div class="card no-print">
+        <h2>Compila l'avviso</h2>
+        <div class="campi">
+          <div class="campo">
+            <label for="selModello">Tipo di avviso</label>
+            <select id="selModello"></select>
+          </div>
+          <div class="campo half">
+            <label for="selCondominio">Condominio</label>
+            <select id="selCondominio"></select>
+          </div>
+          <div class="campo half">
+            <label for="dataAvviso">Data dell'avviso</label>
+            <input type="date" id="dataAvviso">
+          </div>
+          <div class="campo half">
+            <label for="selGrandezza">Grandezza testo (bacheca)</label>
+            <select id="selGrandezza">
+              <option value="14">Normale</option>
+              <option value="20">Grande (come i tuoi avvisi)</option>
+              <option value="26">Molto grande</option>
+            </select>
+          </div>
+          <div class="campo half" style="justify-content:flex-end">
+            <label class="chk"><input type="checkbox" id="chkNomeCond"> Nome del condominio sull'avviso</label>
+          </div>
+        </div>
+        <div class="campi" id="campiModello" style="margin-top:10px"></div>
+      </div>
+
+      <div>
+        <div class="azioni no-print">
+          <button class="btn primary" id="btnStampa">Stampa / Salva PDF</button>
+          <button class="btn" id="btnWord">Scarica Word</button>
+          <button class="btn" id="btnCopia">Copia testo</button>
+        </div>
+        <div class="no-print" id="avvisiControlli"></div>
+        <div class="msg info no-print" id="barraModifica">
+          Hai modificato il testo a mano: ora i campi a sinistra non aggiornano più l'anteprima.
+          <button class="btn" id="btnRigenera" style="margin-left:8px">Rigenera dai campi</button>
+        </div>
+        <p class="nota no-print" style="margin:0 0 8px">Puoi correggere il testo direttamente nel foglio qui sotto prima di stampare.</p>
+        <div class="anteprima-wrap">
+          <div class="foglio" id="foglio" contenteditable="true" spellcheck="true"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONDOMINI ============ -->
+  <section class="tab" id="tab-condomini">
+    <div class="layout">
+      <div class="card">
+        <h2 id="titoloFormCond">Aggiungi condominio</h2>
+        <div class="campi">
+          <div class="campo"><label for="c_nome">Nome</label><input id="c_nome" placeholder="es. Condominio Via Esempio 10"></div>
+          <div class="campo"><label for="c_indirizzo">Indirizzo</label><input id="c_indirizzo" placeholder="es. Via Esempio 10"></div>
+          <div class="campo"><label for="c_citta">CAP e città</label><input id="c_citta" placeholder="es. 90100 Città"></div>
+          <div class="campo"><label for="c_cf">Codice fiscale (facoltativo)</label><input id="c_cf"></div>
+          <div class="campo"><label for="c_iban">IBAN del conto condominiale (per i solleciti)</label><input id="c_iban"></div>
+        </div>
+        <div class="azioni" style="margin-top:14px">
+          <button class="btn primary" id="btnSalvaCond">Salva</button>
+          <button class="btn" id="btnAnnullaCond">Annulla</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Elenco condomini</h2>
+        <table class="elenco">
+          <thead><tr><th>Nome</th><th>Indirizzo</th><th></th></tr></thead>
+          <tbody id="tabCondomini"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STUDIO ============ -->
+  <section class="tab" id="tab-studio">
+    <div class="card" style="max-width:640px">
+      <h2>Dati dello studio (intestazione e firma)</h2>
+      <div class="campi">
+        <div class="campo"><label for="s_nome">Nome (intestazione)</label><input id="s_nome" placeholder="es. Studio Rossi – Amministrazione condomini"></div>
+        <div class="campo"><label for="s_indirizzo">Indirizzo dello studio</label><input id="s_indirizzo"></div>
+        <div class="campo half"><label for="s_citta">Città (per "Città, data")</label><input id="s_citta"></div>
+        <div class="campo half"><label for="s_telefono">Telefono</label><input id="s_telefono"></div>
+        <div class="campo half"><label for="s_email">E-mail</label><input id="s_email"></div>
+        <div class="campo half"><label for="s_pec">PEC</label><input id="s_pec"></div>
+        <div class="campo half"><label for="s_firmaTitolo">Titolo sopra la firma</label><input id="s_firmaTitolo" placeholder="L'amministratore"></div>
+        <div class="campo half"><label for="s_firmaNome">Nome in firma (se non c'è l'immagine della firma)</label><input id="s_firmaNome"></div>
+        <h3 class="sez">Immagini</h3>
+        <div id="immaginiStudio" style="width:100%"></div>
+      </div>
+      <p class="nota" style="margin-top:12px">Si salva da solo mentre scrivi. Le immagini restano solo in questo browser.</p>
+    </div>
+  </section>
+
+  <!-- ============ BACKUP ============ -->
+  <section class="tab" id="tab-backup">
+    <div class="card" style="max-width:640px">
+      <h2>Backup dei dati</h2>
+      <p class="nota">Studio (con logo e firma), condomini e i tuoi avvisi stanno solo su questo dispositivo: online non c'è niente.<br>
+        <b>Dal PC al telefono:</b> sul PC <b>Esporta</b>, mandati il file (WhatsApp, iCloud), sul telefono <b>Importa</b>.<br>
+        <b>Dal telefono al PC:</b> al contrario. I tuoi avvisi si uniscono sempre, non se ne perde nessuno.<br>
+        Il file contiene la tua firma: non mandarlo ad altri.</p>
+      <div class="azioni">
+        <button class="btn primary" id="btnEsporta">Esporta backup (.json)</button>
+        <button class="btn" id="btnImporta">Importa backup…</button>
+        <input type="file" id="fileImporta" accept=".json,application/json" style="display:none">
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ================= Memoria locale ================= */
+const PREF = 'avvisiApp.';
+const store = {
+  get(k, def){ try{ const v = localStorage.getItem(PREF+k); return v === null ? def : JSON.parse(v); }catch(e){ return def; } },
+  set(k, v){ localStorage.setItem(PREF+k, JSON.stringify(v)); }
+};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+const STUDIO_VUOTO = {nome:'',indirizzo:'',citta:'',telefono:'',email:'',pec:'',firmaTitolo:"L'amministratore",firmaNome:'',logo:'',decoro:'',firma:''};
+const CAMPI_TESTO_STUDIO = ['nome','indirizzo','citta','telefono','email','pec','firmaTitolo','firmaNome'];
+const PREDEF = window.STUDIO_PREDEFINITO || {};
+let studio = Object.assign({}, STUDIO_VUOTO, PREDEF, store.get('studio', {}));
+let condomini = store.get('condomini', null);
+if(!Array.isArray(condomini)){
+  // Dati di prova, chiaramente finti
+  condomini = [
+    {id:uid(), nome:'Condominio Prova Uno', indirizzo:'Via degli Esempi 1', citta:'00000 Città di Prova', cf:'', iban:''},
+    {id:uid(), nome:'Condominio Prova Due', indirizzo:'Piazza dei Test 2', citta:'00000 Città di Prova', cf:'', iban:''}
+  ];
+  store.set('condomini', condomini);
+}
+let comune = Object.assign({modello:'ia', condId:'', grandezza:'20', nomeCond:false}, store.get('comune', {}));
+let valori = store.get('valori', {});   // campi per ogni modello
+
+/* ================= Utilità ================= */
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function vuoto(etichetta){ return `<span class="av-vuoto">[${esc(etichetta)}]</span>`; }
+function val(x, etichetta){ return (x && String(x).trim()) ? esc(x) : vuoto(etichetta); }
+function paragrafi(s){
+  return String(s || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+    .map(p => `<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('');
+}
+function righe(s){
+  return String(s || '').split('\n').map(r => r.replace(/^\s*(\d+\s*[\.\)\-]|[-•*–])\s*/, '').trim()).filter(Boolean);
+}
+function aData(iso){ if(!iso) return null; const [y,m,d] = iso.split('-').map(Number); return new Date(y, m-1, d); }
+function oggiISO(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function dataLunga(iso){ const d = aData(iso); return d ? d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) : ''; }
+function dataBreve(iso){ const d = aData(iso); return d ? d.toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}) : ''; }
+function dataNum(iso){ if(!iso) return ''; const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function giornoNum(iso){ const d = aData(iso); return d ? d.toLocaleDateString('it-IT',{weekday:'long'}) + ' ' + dataNum(iso) : ''; }
+function vDN(iso, etichetta){ return iso ? esc(dataNum(iso)) : vuoto(etichetta); }
+function vGN(iso, etichetta){ return iso ? esc(giornoNum(iso)) : vuoto(etichetta); }
+function giorniTra(a, b){ return Math.round((aData(b) - aData(a)) / 86400000); }
+function euro(n){ const x = parseFloat(String(n).replace(',', '.')); return isNaN(x) ? '' : x.toLocaleString('it-IT',{style:'currency',currency:'EUR'}); }
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.remove('on'), 2200); }
+function vDL(iso, etichetta){ return iso ? esc(dataLunga(iso)) : vuoto(etichetta); }
+function vDB(iso, etichetta){ return iso ? esc(dataBreve(iso)) : vuoto(etichetta); }
+function ora(h, etichetta){ return h ? 'ore ' + esc(h) : vuoto(etichetta); }
+
+/* ================= Blocchi comuni del foglio ================= */
+// Misure prese dai tuoi avvisi Word (logo 3,7 x 4,1 cm; decoro 6 x 0,4 cm; firma 5 x 1,85 cm)
+function intestazione(){
+  if(!studio.nome && !studio.indirizzo && !studio.logo) return '';
+  const logo = studio.logo ? `<img src="${studio.logo}" width="128" height="141" alt="">` : '';
+  const righeInt = [
+    studio.decoro ? `<img src="${studio.decoro}" width="225" height="10" alt="">` : '',
+    esc(studio.nome), esc(studio.indirizzo),
+    studio.email ? 'EMAIL: ' + esc(studio.email) : '',
+    studio.pec ? 'PEC: ' + esc(studio.pec) : '',
+    studio.telefono ? 'Tel. ' + esc(studio.telefono) : ''
+  ].filter(Boolean).join('<br>');
+  return `<table class="av-int" width="100%"><tr>
+<td width="27%" align="left">${logo}</td>
+<td width="46%" align="center" class="av-int-centro">${righeInt}</td>
+<td width="27%" align="right">${logo}</td>
+</tr></table>`;
+}
+function piede(c){
+  const sotto = studio.firma ? `<img src="${studio.firma}" width="180" height="66" alt="">` : (studio.firmaNome ? esc(studio.firmaNome) : '');
+  return `<table class="av-piede" width="100%"><tr>
+<td width="55%"><b>Data ${vDN(c.dataAvviso,'data')}</b></td>
+<td width="45%" align="center"><b>${esc(studio.firmaTitolo || "L'amministratore")}</b><br>${sotto}</td>
+</tr></table>`;
+}
+function nomeCond(c){ return c.condo ? esc(c.condo.nome) : vuoto('condominio'); }
+function destCondomini(c){
+  const k = c.condo || {};
+  return `Ai Sigg. Condomini<br><b>${nomeCond(c)}</b>${k.indirizzo ? '<br>' + esc(k.indirizzo) : ''}${k.citta ? '<br>' + esc(k.citta) : ''}`;
+}
+function lettera(c, o, corpo){
+  return intestazione()
+    + `<div class="av-dest">${o.dest}</div>`
+    + (o.invio ? `<p class="av-invio">${esc(o.invio)}</p>` : '')
+    + `<p class="av-oggetto"><b>Oggetto:</b> ${o.oggetto}</p>`
+    + corpo + piede(c) + (o.dopo || '');
+}
+// Formato "bacheca": come gli avvisi di Giuseppe (titolo centrato, testo grande in grassetto)
+function bacheca(c, o, corpo){
+  const k = c.condo || {};
+  const pt = parseInt(comune.grandezza, 10) || 20;
+  return intestazione()
+    + (comune.nomeCond ? `<div class="av-bac-cond">${nomeCond(c)}${k.indirizzo ? ' – ' + esc(k.indirizzo) : ''}</div>` : '')
+    + `<div class="av-bac-tit">${o.titolo ? esc(o.titolo) : 'AVVISO AI SIGNORI CONDOMINI'}</div>`
+    + (o.oggetto ? `<div class="av-bac-ogg">${o.oggetto}</div>` : '')
+    + `<div class="av-bac-corpo" style="font-size:${pt}pt">${corpo}</div>`
+    + piede(c);
+}
+function impagina(c, o, corpo, formato){ return formato === 'lettera' ? lettera(c, Object.assign({dest:destCondomini(c)}, o), corpo) : bacheca(c, o, corpo); }
+
+const OPZ_INVIO_CONV = [['','(non indicare)'],['Raccomandata A/R','Raccomandata A/R'],['PEC','PEC'],['Consegna a mano','Consegna a mano'],['Fax','Fax']];
+const OPZ_INVIO = OPZ_INVIO_CONV.concat([['E-mail','E-mail']]);
+const OPZ_FORMATO = [['bacheca','Da affiggere in bacheca'],['lettera','Lettera ai condomini']];
+
+/* ================= Modelli ================= */
+const MODELLI = {
+
+  ia: {
+    nome: 'Scrivi con Claude (IA)',
+    campi: [
+      {id:'richiesta', label:'Cosa devi comunicare? Scrivilo come lo diresti a voce', type:'textarea', rows:4,
+        ph:"es. giovedì chiudono l'acqua dalle 8 alle 13 per una riparazione\nes. ricordare di chiudere bene la porta dell'ascensore"},
+      {id:'tono', label:'Tono', type:'select', options:[['cortese','Cortese'],['deciso','Deciso'],['richiamo','Richiamo severo']], def:'cortese', half:true},
+      {id:'formato', label:'Formato', type:'select', options:OPZ_FORMATO, def:'bacheca', half:true},
+      {type:'azioniIA'},
+      {type:'titolo', label:'Testo dell\'avviso (puoi correggerlo qui)'},
+      {id:'titolo', label:'Titolo', type:'text', def:'AVVISO AI SIGNORI CONDOMINI', se:['formato','bacheca']},
+      {id:'oggetto', label:'Oggetto (usato nella lettera e come nome nel menu)', type:'text'},
+      {id:'testo', label:'Testo (ogni riga va a capo)', type:'textarea', rows:9},
+      {id:'invio', label:'Modalità di invio', type:'select', options:OPZ_INVIO, def:'', se:['formato','lettera']},
+      {type:'azioniSalva'}
+    ],
+    render(v, c){
+      const f = v.formato || 'bacheca';
+      const corpo = v.testo ? paragrafi(v.testo) : `<p>${vuoto('scrivi cosa devi comunicare e premi "Scrivi con Claude"')}</p>`;
+      return impagina(c, {oggetto: f === 'lettera' ? val(v.oggetto,'oggetto') : '', titolo:v.titolo, invio: f === 'lettera' ? v.invio : ''}, corpo, f);
+    },
+    controlli(v){
+      const w = [];
+      if(!conServer) w.push(['warn','"Scrivi con Claude" funziona solo dal PC, aprendo l\'app con "Avvia Avvisi.bat".']);
+      if(!v.testo) w.push(['info','Scrivi cosa devi comunicare e premi "Scrivi con Claude". Ogni avviso scritto consuma un po\' della quota del tuo abbonamento Claude.']);
+      if(v.testo && v.mancano) w.push(['warn','Da controllare o completare: ' + v.mancano]);
+      if(v.testo && /\[[^\]]+\]/.test(v.testo)) w.push(['warn','Nel testo ci sono parti tra [parentesi quadre] da completare.']);
+      return w;
+    }
+  },
+
+  convocazione: {
+    nome: 'Convocazione assemblea',
+    info: "Promemoria (art. 66, c. 3, disp. att. c.c.): l'avviso deve indicare ordine del giorno, luogo e ora della riunione e va comunicato almeno 5 giorni prima della prima convocazione, con raccomandata, PEC, fax o consegna a mano.",
+    campi: [
+      {id:'tipo', label:'Tipo di assemblea', type:'select', options:[['ordinaria','Ordinaria'],['straordinaria','Straordinaria']], def:'ordinaria', half:true},
+      {id:'invio', label:"Modalità di invio", type:'select', options:OPZ_INVIO_CONV, def:'', half:true},
+      {id:'luogo', label:'Luogo della riunione', type:'text', ph:"es. androne del condominio / Studio, Via ..."},
+      {type:'titolo', label:'Prima convocazione'},
+      {id:'d1', label:'Data', type:'date', half:true},
+      {id:'h1', label:'Ora', type:'time', half:true},
+      {type:'titolo', label:'Seconda convocazione'},
+      {id:'d2', label:'Data', type:'date', half:true},
+      {id:'h2', label:'Ora', type:'time', half:true},
+      {type:'titolo', label:'Contenuto'},
+      {id:'odg', label:'Ordine del giorno (un punto per riga)', type:'textarea', rows:6, ph:"Approvazione rendiconto consuntivo\nApprovazione preventivo e riparto\nVarie ed eventuali"},
+      {id:'note', label:'Note aggiuntive (facoltative)', type:'textarea', rows:3, ph:"es. La documentazione è consultabile presso lo studio previo appuntamento."},
+      {id:'partecipazione', label:'Aggiungi "si raccomanda la massima partecipazione"', type:'checkbox', def:true},
+      {id:'delega', label:'Allega il modulo di delega (pagina a parte)', type:'checkbox', def:true}
+    ],
+    render(v, c){
+      const tipo = v.tipo || 'ordinaria';
+      const odg = righe(v.odg);
+      const k = c.condo || {};
+      let corpo = `<p>Le SS.LL. sono convocate in <b>assemblea ${esc(tipo)}</b> del ${nomeCond(c)}, che si terrà presso ${val(v.luogo,'luogo della riunione')}:</p>
+<ul class="av-conv">
+<li><b>in prima convocazione</b> il giorno ${vDL(v.d1,'data 1ª conv.')} alle ${ora(v.h1,'ora')};</li>
+<li><b>in seconda convocazione</b> il giorno ${vDL(v.d2,'data 2ª conv.')} alle ${ora(v.h2,'ora')},</li>
+</ul>
+<p>per discutere e deliberare sul seguente <b>ordine del giorno</b>:</p>`;
+      corpo += odg.length ? `<ol class="av-odg">${odg.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : `<p>${vuoto('ordine del giorno')}</p>`;
+      corpo += `<p>Chi non potesse intervenire personalmente potrà farsi rappresentare da altra persona munita di delega scritta${v.delega ? ', utilizzando il modulo allegato' : ''}.</p>`;
+      corpo += paragrafi(v.note);
+      if(v.partecipazione) corpo += `<p>Data l'importanza degli argomenti, si raccomanda la massima partecipazione.</p>`;
+      corpo += `<p>Distinti saluti.</p>`;
+      const linea = '______________________________';
+      const delega = !v.delega ? '' : `<div class="av-delega">
+<p class="av-delega-tit" style="page-break-before:always">DELEGA</p>
+<p>Il/La sottoscritto/a ${linea}, proprietario/a dell'unità immobiliare (scala ______ piano ______ interno ______) sita nel ${nomeCond(c)}${k.indirizzo ? ', ' + esc(k.indirizzo) : ''}${k.citta ? ', ' + esc(k.citta) : ''},</p>
+<p class="av-centro"><b>DELEGA</b></p>
+<p>il Sig./la Sig.ra ${linea} a rappresentarlo/a nell'assemblea ${esc(tipo)} convocata per il giorno ${vDB(v.d1,'data 1ª conv.')} in prima convocazione e, occorrendo, per il giorno ${vDB(v.d2,'data 2ª conv.')} in seconda convocazione, con facoltà di intervenire, discutere e votare su tutti gli argomenti all'ordine del giorno, ritenendo fin d'ora valido il suo operato.</p>
+<p style="margin-top:30pt">Luogo e data ____________________</p>
+<p style="margin-left:9cm;text-align:center;margin-top:20pt">Firma<br><br>${linea}</p>
+</div>`;
+      return lettera(c, {dest:destCondomini(c), invio:v.invio, oggetto:`Convocazione di assemblea ${esc(tipo)} dei condomini`, dopo:delega}, corpo);
+    },
+    controlli(v, c){
+      const w = [];
+      if(!v.luogo) w.push(['warn',"Manca il luogo della riunione (va indicato: art. 66, c. 3, disp. att. c.c.)."]);
+      if(!v.d1 || !v.h1) w.push(['warn','Manca la data o l\'ora della prima convocazione.']);
+      if(!v.d2 || !v.h2) w.push(['warn','Manca la data o l\'ora della seconda convocazione.']);
+      if(!righe(v.odg).length) w.push(['warn',"Manca l'ordine del giorno (va indicato: art. 66, c. 3, disp. att. c.c.)."]);
+      let termini = true;
+      if(c.dataAvviso && v.d1){
+        const g = giorniTra(c.dataAvviso, v.d1);
+        if(g < 0){ termini = false; w.push(['warn','La prima convocazione è prima della data dell\'avviso.']); }
+        else if(g < 5){ termini = false; w.push(['warn',`Tra la data dell'avviso e la prima convocazione ci sono solo ${g} giorni: l'avviso va comunicato almeno 5 giorni prima della prima convocazione (art. 66, c. 3, disp. att. c.c.). Tieni conto anche dei tempi di consegna.`]); }
+      } else termini = false;
+      if(v.d1 && v.d2){
+        const g2 = giorniTra(v.d1, v.d2);
+        if(g2 < 1){ termini = false; w.push(['warn','La seconda convocazione deve essere in un giorno successivo alla prima (art. 1136, c. 3, c.c.).']); }
+        else if(g2 > 10){ termini = false; w.push(['warn',`La seconda convocazione è ${g2} giorni dopo la prima: deve essere entro 10 giorni dalla prima (art. 1136, c. 3, c.c.).`]); }
+      } else termini = false;
+      if(termini) w.push(['ok',`Date a posto: ${giorniTra(c.dataAvviso, v.d1)} giorni tra avviso e prima convocazione (minimo 5); seconda convocazione ${giorniTra(v.d1, v.d2)} giorni dopo la prima (massimo 10).`]);
+      return w;
+    }
+  },
+
+  sollecito: {
+    nome: 'Sollecito di pagamento',
+    campi: [
+      {id:'tono', label:'Tipo di sollecito', type:'select', options:[['cortese','Primo sollecito (cortese)'],['fermo','Secondo sollecito (fermo)'],['diffida','Ultimo avviso / messa in mora']], def:'cortese', half:true},
+      {id:'invio', label:'Modalità di invio', type:'select', options:OPZ_INVIO, def:'', half:true},
+      {type:'titolo', label:'Destinatario'},
+      {id:'nome', label:'Nome e cognome', type:'text'},
+      {id:'unita', label:'Unità immobiliare', type:'text', ph:'es. Scala A, piano 2, interno 5'},
+      {id:'indirizzoDest', label:'Indirizzo di recapito (se diverso dal condominio)', type:'text'},
+      {type:'titolo', label:'Importo'},
+      {id:'descrizione', label:'Per cosa', type:'text', ph:'es. quote condominiali esercizio 2025/2026'},
+      {id:'importo', label:'Importo totale (€)', type:'number', step:'0.01', half:true},
+      {id:'giorni', label:'Termine per pagare (giorni)', type:'number', def:'15', half:true},
+      {id:'dettaglio', label:'Dettaglio (facoltativo, una voce per riga)', type:'textarea', rows:4, ph:"Rata 1 – scadenza 31/01/2026: € 150,00\nRata 2 – scadenza 30/04/2026: € 150,00"},
+      {id:'iban', label:'IBAN (vuoto = quello del condominio)', type:'text'}
+    ],
+    render(v, c){
+      const k = c.condo || {};
+      const tono = v.tono || 'cortese';
+      const oggetti = {cortese:'Sollecito di pagamento', fermo:'Secondo sollecito di pagamento', diffida:'Diffida e messa in mora'};
+      const iban = v.iban || k.iban;
+      const giorni = v.giorni ? esc(v.giorni) : vuoto('giorni');
+      const importo = v.importo ? `<b>${esc(euro(v.importo))}</b>` : vuoto('importo');
+      const cosa = val(v.descrizione, 'per cosa');
+      const dest = `Gent.mo/a Sig./Sig.ra<br><b>${val(v.nome,'nome e cognome')}</b>`
+        + (v.unita ? `<br>${esc(v.unita)}` : '')
+        + (v.indirizzoDest ? `<br>${esc(v.indirizzoDest)}` : `<br>${nomeCond(c)}${k.indirizzo ? '<br>' + esc(k.indirizzo) : ''}${k.citta ? '<br>' + esc(k.citta) : ''}`);
+      const dett = righe(v.dettaglio);
+      const elenco = dett.length ? `<ul>${dett.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '';
+      const pagamento = `mediante bonifico bancario sul conto corrente intestato al ${nomeCond(c)}, IBAN ${iban ? '<b>' + esc(iban) + '</b>' : vuoto('IBAN')}`;
+      let corpo = '';
+      if(tono === 'cortese'){
+        corpo = `<p>dalle verifiche contabili risulta che, alla data odierna, non è ancora pervenuto il pagamento di quanto dovuto per ${cosa}, per un importo complessivo di ${importo}.</p>${elenco}
+<p>La invitiamo pertanto a provvedere al versamento entro ${giorni} giorni dal ricevimento della presente, ${pagamento}.</p>
+<p>Qualora avesse già provveduto al pagamento, La preghiamo di considerare nulla la presente e di inviarci copia della ricevuta.</p>
+<p>Restando a disposizione per qualsiasi chiarimento, porgiamo cordiali saluti.</p>`;
+      } else if(tono === 'fermo'){
+        corpo = `<p>facendo seguito al precedente sollecito, rimasto senza esito, Le comunichiamo che risulta tuttora non pagato quanto dovuto per ${cosa}, per un importo complessivo di ${importo}.</p>${elenco}
+<p>Le ricordiamo che il mancato pagamento delle quote condominiali pesa sull'intera compagine condominiale e sulla regolare gestione dei servizi comuni.</p>
+<p>La invitiamo quindi a regolarizzare la Sua posizione entro e non oltre ${giorni} giorni dal ricevimento della presente, ${pagamento}.</p>
+<p>Qualora avesse già provveduto al pagamento, La preghiamo di considerare nulla la presente e di inviarci copia della ricevuta.</p>
+<p>Distinti saluti.</p>`;
+      } else {
+        corpo = `<p>nonostante i precedenti solleciti, risulta tuttora non pagato quanto dovuto per ${cosa}, per un importo complessivo di ${importo}.</p>${elenco}
+<p>Con la presente, che vale come formale messa in mora, La invitiamo e diffidiamo a provvedere al pagamento entro e non oltre ${giorni} giorni dal ricevimento, ${pagamento}.</p>
+<p>In mancanza, senza ulteriore avviso, la pratica sarà affidata al legale per il recupero del credito, con aggravio di spese e interessi a Suo carico.</p>
+<p>Qualora avesse già provveduto al pagamento, La preghiamo di considerare nulla la presente e di inviarci copia della ricevuta.</p>
+<p>Distinti saluti.</p>`;
+      }
+      return lettera(c, {dest, invio:v.invio, oggetto:`${oggetti[tono]} – ${nomeCond(c)}`}, corpo);
+    },
+    controlli(v, c){
+      const w = [];
+      if(!v.nome) w.push(['warn','Manca il nome del destinatario.']);
+      if(!v.importo) w.push(['warn','Manca l\'importo.']);
+      if(!v.descrizione) w.push(['warn','Manca la descrizione di cosa deve pagare.']);
+      if(!(v.iban || (c.condo && c.condo.iban))) w.push(['warn','Manca l\'IBAN: scrivilo qui o nella scheda del condominio.']);
+      if(v.tono === 'diffida' && v.invio !== 'Raccomandata A/R' && v.invio !== 'PEC') w.push(['warn','Per la messa in mora conviene la raccomandata A/R o la PEC, così resta la prova della ricezione.']);
+      return w;
+    }
+  },
+
+  lavori: {
+    nome: 'Lavori / interruzione servizio',
+    campi: [
+      {id:'tipo', label:'Tipo', type:'select', options:[
+        ['acqua',"Interruzione dell'acqua"],['luce','Interruzione luce parti comuni'],['ascensore',"Fermo dell'ascensore"],
+        ['pulizia','Pulizia straordinaria'],['disinfestazione','Disinfestazione / derattizzazione'],['manutenzione','Lavori di manutenzione'],['altro','Altro (scrivi il titolo)']], def:'acqua', half:true},
+      {id:'formato', label:'Formato', type:'select', options:OPZ_FORMATO, def:'bacheca', half:true},
+      {id:'titoloAltro', label:'Titolo dell\'intervento', type:'text', se:['tipo','altro']},
+      {type:'titolo', label:'Quando'},
+      {id:'dInizio', label:'Dal giorno', type:'date', half:true},
+      {id:'hInizio', label:'Dalle ore', type:'time', half:true},
+      {id:'dFine', label:'Al giorno (vuoto = stesso giorno)', type:'date', half:true},
+      {id:'hFine', label:'Alle ore', type:'time', half:true},
+      {type:'titolo', label:'Dettagli'},
+      {id:'descrizione', label:'Descrizione dei lavori (facoltativa)', type:'textarea', rows:3, ph:'es. sostituzione della saracinesca generale'},
+      {id:'ditta', label:'Ditta incaricata (facoltativa)', type:'text'},
+      {id:'raccomandazioni', label:'Raccomandazioni', type:'textarea', rows:4, hint:'Se lasci vuoto, viene messo un testo standard adatto al tipo scelto.'}
+    ],
+    TITOLI: {acqua:"Interruzione dell'erogazione dell'acqua", luce:"Interruzione dell'energia elettrica nelle parti comuni", ascensore:"Fermo dell'ascensore",
+      pulizia:'Pulizia straordinaria delle parti comuni', disinfestazione:'Intervento di disinfestazione e derattizzazione', manutenzione:'Lavori di manutenzione'},
+    STANDARD: {
+      acqua:"Si consiglia di fare una scorta d'acqua per le necessità essenziali e di tenere chiusi i rubinetti durante l'interruzione. Alla ripresa del servizio l'acqua potrebbe risultare torbida per qualche minuto.",
+      luce:"Durante l'interruzione potrebbero non funzionare l'illuminazione delle scale, il cancello o portone elettrico e l'ascensore. Si raccomanda la massima prudenza.",
+      ascensore:"Durante il fermo l'impianto non potrà essere utilizzato. Ci scusiamo per il disagio, in particolare con i condomini anziani o con difficoltà motorie.",
+      pulizia:"Si prega di liberare androne, scale e pianerottoli da oggetti, vasi, biciclette e zerbini, per permettere una pulizia completa.",
+      disinfestazione:"Si raccomanda di tenere chiusi gli infissi durante l'intervento, di non lasciare animali domestici, alimenti o indumenti nelle parti comuni e di non toccare le esche posizionate. Tenere i bambini lontani dalle zone trattate.",
+      manutenzione:"Si raccomanda di prestare attenzione alle aree di lavoro. Ci scusiamo per gli eventuali disagi.",
+      altro:"Ci scusiamo per gli eventuali disagi."
+    },
+    render(v, c){
+      const tipo = v.tipo || 'acqua';
+      const titolo = tipo === 'altro' ? val(v.titoloAltro, 'titolo') : esc(this.TITOLI[tipo]);
+      let quando;
+      if(v.dFine && v.dInizio && v.dFine !== v.dInizio){
+        quando = `dal giorno ${vGN(v.dInizio,'data inizio')}${v.hInizio ? ' alle ore ' + esc(v.hInizio) : ''} al giorno ${vGN(v.dFine,'data fine')}${v.hFine ? ' alle ore ' + esc(v.hFine) : ''}`;
+      } else {
+        quando = `il giorno ${vGN(v.dInizio,'data')}` +(v.hInizio && v.hFine ? `, dalle ore ${esc(v.hInizio)} alle ore ${esc(v.hFine)},` : v.hInizio ? `, a partire dalle ore ${esc(v.hInizio)},` : '');
+      }
+      let corpo = `<p>Si informano i Signori Condomini che ${quando} è previsto il seguente intervento: ${titolo}.</p>`;
+      corpo += paragrafi(v.descrizione);
+      if(v.ditta) corpo += `<p>L'intervento sarà eseguito dalla ditta ${esc(v.ditta)}.</p>`;
+      corpo += paragrafi(v.raccomandazioni && v.raccomandazioni.trim() ? v.raccomandazioni : this.STANDARD[tipo]);
+      corpo += `<p>Si ringrazia per la collaborazione.</p>`;
+      return impagina(c, {oggetto:titolo}, corpo, v.formato || 'bacheca');
+    },
+    controlli(v){
+      const w = [];
+      if(!v.dInizio) w.push(['warn','Manca la data dell\'intervento.']);
+      if(v.dInizio && v.dFine && giorniTra(v.dInizio, v.dFine) < 0) w.push(['warn','La data di fine è prima della data di inizio.']);
+      if(v.tipo === 'altro' && !v.titoloAltro) w.push(['warn','Scrivi il titolo dell\'avviso.']);
+      return w;
+    }
+  },
+
+  contatori: {
+    nome: 'Lettura contatori',
+    campi: [
+      {id:'tipo', label:'Contatore', type:'select', options:[['acqua','acqua'],['gas','gas'],['calore','calore / ripartitori']], def:'acqua', half:true},
+      {id:'formato', label:'Formato', type:'select', options:OPZ_FORMATO, def:'bacheca', half:true},
+      {id:'modo', label:'Come si fa la lettura', type:'select', options:[['foto','I condomini mandano la foto (autolettura)'],['personale','Passa il personale incaricato']], def:'foto'},
+      {id:'dal', label:'Foto dal giorno', type:'date', half:true, se:['modo','foto']},
+      {id:'al', label:'al giorno', type:'date', half:true, se:['modo','foto']},
+      {id:'data', label:'Giorno della lettura', type:'date', se:['modo','personale']},
+      {id:'hDa', label:'Dalle ore', type:'time', half:true, se:['modo','personale']},
+      {id:'hA', label:'Alle ore', type:'time', half:true, se:['modo','personale']},
+      {id:'incaricato', label:'Ditta incaricata (facoltativa)', type:'text', se:['modo','personale']},
+      {id:'entro', label:'Se assenti: foto entro il', type:'date', se:['modo','personale']},
+      {id:'canali', label:'Come mandare la foto', type:'text', def:'via e-mail o su WhatsApp'},
+      {id:'forfait', label:'Avvisa che senza lettura il consumo è forfettario', type:'checkbox', def:true},
+      {id:'note', label:'Note (facoltative)', type:'textarea', rows:3}
+    ],
+    render(v, c){
+      const tipo = esc(v.tipo === 'calore' ? 'di calore' : (v.tipo || 'acqua'));
+      const canali = v.canali ? ' ' + esc(v.canali) : '';
+      let corpo;
+      if((v.modo || 'foto') === 'foto'){
+        corpo = `<p>Si avvisano i Signori Condomini di fornire la foto con la lettura del proprio contatore ${tipo} dal giorno ${vDN(v.dal,'dal')} al ${vDN(v.al,'al')}${canali}.</p>`;
+      } else {
+        const fascia = v.hDa && v.hA ? `, dalle ore ${esc(v.hDa)} alle ore ${esc(v.hA)},` : v.hDa ? `, a partire dalle ore ${esc(v.hDa)},` : '';
+        corpo = `<p>Si avvisano i Signori Condomini che il giorno ${vGN(v.data,'data')}${fascia} il personale incaricato${v.incaricato ? ' della ditta ' + esc(v.incaricato) : ''} effettuerà la lettura dei contatori ${tipo}. Si prega di garantire l'accesso ai contatori.</p>`;
+        corpo += `<p>Chi sarà assente potrà fornire la foto con la lettura del proprio contatore entro il ${vDN(v.entro,'data')}${canali}.</p>`;
+      }
+      if(v.forfait) corpo += `<p>Per chi non dovesse fornire la lettura del proprio contatore, il consumo verrà conteggiato in maniera forfettaria.</p>`;
+      corpo += paragrafi(v.note);
+      return impagina(c, {oggetto: v.formato === 'lettera' ? `Lettura dei contatori ${tipo}` : ''}, corpo, v.formato || 'bacheca');
+    },
+    controlli(v){
+      const w = [];
+      if((v.modo || 'foto') === 'foto'){
+        if(!v.dal || !v.al) w.push(['warn','Indica dal giorno e al giorno per mandare le foto.']);
+        else if(giorniTra(v.dal, v.al) < 0) w.push(['warn','La data "al giorno" è prima di "dal giorno".']);
+      } else {
+        if(!v.data) w.push(['warn','Manca il giorno della lettura.']);
+        if(v.entro && v.data && giorniTra(v.data, v.entro) < 0) w.push(['warn','La scadenza per le foto è prima del giorno della lettura.']);
+      }
+      return w;
+    }
+  },
+
+  libero: {
+    nome: 'Avviso libero',
+    campi: [
+      {id:'formato', label:'Formato', type:'select', options:OPZ_FORMATO, def:'bacheca', half:true},
+      {id:'titolo', label:'Titolo', type:'text', def:'AVVISO AI SIGNORI CONDOMINI', half:true, se:['formato','bacheca']},
+      {id:'oggetto', label:'Oggetto (in bacheca: sottotitolo facoltativo)', type:'text'},
+      {id:'testo', label:'Testo (ogni riga va a capo)', type:'textarea', rows:10},
+      {id:'invio', label:'Modalità di invio', type:'select', options:OPZ_INVIO, def:'', se:['formato','lettera']},
+      {type:'azioniSalva'}
+    ],
+    render(v, c){
+      const corpo = v.testo ? paragrafi(v.testo) : `<p>${vuoto('testo')}</p>`;
+      const f = v.formato || 'bacheca';
+      const ogg = f === 'lettera' ? val(v.oggetto,'oggetto') : (v.oggetto ? esc(v.oggetto) : '');
+      return impagina(c, {oggetto:ogg, titolo:v.titolo, invio: f === 'lettera' ? v.invio : ''}, corpo, f);
+    },
+    controlli(v){
+      const w = [];
+      if(!v.oggetto && v.formato === 'lettera') w.push(['warn','Manca l\'oggetto.']);
+      if(!v.testo) w.push(['warn','Manca il testo.']);
+      return w;
+    }
+  }
+};
+
+/* ================= I miei avvisi (salvati nel menu) ================= */
+// Sul PC (server locale): nel file dati/miei_avvisi.json. Altrove (telefono, file aperto a mano): nella memoria del browser.
+// Un avviso eliminato resta come {eliminato:true}: così, unendo i backup, non ricompare.
+let miei = [];
+const conServer = location.protocol.startsWith('http') && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+const mieiVisibili = () => miei.filter(r => !r.eliminato);
+function unisciMiei(a, b){
+  const m = new Map();
+  [...(a || []), ...(b || [])].forEach(r => {
+    if(!r || !r.id) return;
+    const prima = m.get(r.id);
+    if(!prima || (Number(r.modificato) || 0) >= (Number(prima.modificato) || 0)) m.set(r.id, r);
+  });
+  return [...m.values()].sort((x, y) => (x.nome || '').localeCompare(y.nome || '', 'it'));
+}
+async function caricaMiei(){
+  if(!conServer){ miei = store.get('miei', []); return; }
+  try{ const r = await fetch('/api/miei', {cache:'no-store'}); if(r.ok) miei = await r.json(); }catch(e){}
+}
+async function salvaMiei(){
+  if(!conServer){ store.set('miei', miei); return true; }
+  try{
+    const r = await fetch('/api/miei', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(miei)});
+    if(!r.ok) throw new Error();
+    return true;
+  }catch(e){ alert('Non riesco a salvare: il server non risponde. Riavvia con "Avvia Avvisi.bat".'); return false; }
+}
+// Un avviso salvato si comporta come un "Avviso libero" già compilato
+function modello(chiave){
+  if(chiave && chiave.startsWith('mio:')){
+    const r = miei.find(x => x.id === chiave.slice(4));
+    if(!r || r.eliminato) return null;
+    return Object.assign({}, MODELLI.libero, {
+      nome: r.nome,
+      campi: MODELLI.libero.campi.filter(c => c.type !== 'azioniSalva')
+        .map(c => c.id && r[c.id] !== undefined ? Object.assign({}, c, {def:r[c.id]}) : c)
+        .concat([{type:'azioniMio'}])
+    });
+  }
+  return MODELLI[chiave] || null;
+}
+async function salvaNelMenu(v, automatico){
+  const testo = (v.testo || '').trim();
+  if(!testo){ if(!automatico) toast('Non c\'è ancora un testo da salvare'); return; }
+  if(mieiVisibili().some(x => (x.testo || '').trim() === testo)){ if(!automatico) toast('Questo avviso è già nel menu'); return; }
+  let nome = (v.oggetto || '').trim() || testo.split('\n')[0].slice(0, 50);
+  if(!automatico){ nome = prompt('Con che nome lo metto nel menu "I miei avvisi"?', nome); if(nome === null) return; nome = nome.trim() || 'Avviso'; }
+  const nuovo = {id:uid(), nome, formato:v.formato || 'bacheca', titolo:v.titolo || 'AVVISO AI SIGNORI CONDOMINI', oggetto:v.oggetto || '', testo, creato:oggiISO(), modificato:Date.now()};
+  miei = unisciMiei(miei, [nuovo]);
+  if(await salvaMiei()){ disegnaSelettori(); toast(`Salvato nel menu "I miei avvisi": ${nome}`); }
+  else miei = miei.filter(x => x.id !== nuovo.id);
+}
+// Quando stampi, scarichi o copi un avviso scritto con Claude o libero, finisce da solo nel menu
+function salvaSeNuovo(){
+  if(comune.modello === 'ia' || comune.modello === 'libero') salvaNelMenu(valoriModello(comune.modello), true);
+}
+
+/* ================= Modulo dei campi ================= */
+function valoriModello(m){
+  const def = {};
+  modello(m).campi.forEach(c => { if(c.id) def[c.id] = c.def !== undefined ? c.def : ''; });
+  return Object.assign(def, valori[m] || {});
+}
+function campoHTML(c, v){
+  if(c.type === 'titolo') return `<h3 class="sez">${esc(c.label)}</h3>`;
+  if(c.type === 'azioniIA') return `<div class="campo"><div class="azioni" style="margin:0">
+    <button class="btn primary" data-ia="scrivi">✍ Scrivi con Claude</button>
+    <button class="btn" data-ia="breve">Più breve</button>
+    <button class="btn" data-ia="deciso">Più deciso</button>
+    <button class="btn" data-ia="cortese">Più gentile</button>
+    <button class="btn" data-ia="rifai">Rifai</button></div>
+    <small id="statoIA"></small></div>`;
+  if(c.type === 'azioniSalva') return `<div class="campo"><div class="azioni" style="margin:4px 0 0">
+    <button class="btn" data-salva="1">Salva nel menu "I miei avvisi"</button></div>
+    <small>Si salva anche da solo quando lo stampi, lo scarichi o lo copi.</small></div>`;
+  if(c.type === 'azioniMio') return `<div class="campo"><div class="azioni" style="margin:4px 0 0">
+    <button class="btn" data-aggiorna-mio="1">Salva le modifiche</button>
+    <button class="btn danger" data-elimina-mio="1">Elimina dal menu</button></div></div>`;
+  const id = 'f_' + c.id;
+  if(c.type === 'checkbox')
+    return `<label class="chk"><input type="checkbox" id="${id}" data-c="${c.id}"${v ? ' checked' : ''}> ${esc(c.label)}</label>`;
+  let input;
+  if(c.type === 'select'){
+    input = `<select id="${id}" data-c="${c.id}">` + c.options.map(([ov, ol]) => `<option value="${esc(ov)}"${ov === v ? ' selected' : ''}>${esc(ol)}</option>`).join('') + `</select>`;
+  } else if(c.type === 'textarea'){
+    input = `<textarea id="${id}" data-c="${c.id}" rows="${c.rows || 4}" placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`;
+  } else {
+    input = `<input type="${c.type}" id="${id}" data-c="${c.id}" value="${esc(v)}" placeholder="${esc(c.ph || '')}"${c.step ? ` step="${c.step}"` : ''}>`;
+  }
+  return `<div class="campo${c.half ? ' half' : ''}"><label for="${id}">${esc(c.label)}</label>${input}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</div>`;
+}
+function disegnaCampi(){
+  const m = comune.modello, v = valoriModello(m);
+  $('campiModello').innerHTML = modello(m).campi
+    .filter(c => !c.se || v[c.se[0]] === c.se[1])
+    .map(c => campoHTML(c, c.id ? v[c.id] : '')).join('');
+}
+
+/* ================= Anteprima ================= */
+let modificatoAMano = false;
+function contesto(){
+  return { condo: condomini.find(k => k.id === comune.condId) || null, dataAvviso: $('dataAvviso').value };
+}
+function aggiorna(forza){
+  const m = modello(comune.modello), v = valoriModello(comune.modello), c = contesto();
+  // controlli
+  const msgs = [];
+  if(!studio.nome && !studio.firmaNome) msgs.push(['info','Completa i "Dati studio" per avere intestazione e firma sugli avvisi.']);
+  if(m.info) msgs.push(['info', m.info]);
+  if(!c.condo) msgs.push(['warn','Scegli un condominio (o aggiungilo nella scheda "Condomini").']);
+  msgs.push(...m.controlli(v, c));
+  $('avvisiControlli').innerHTML = msgs.map(([t, x]) => `<div class="msg ${t}">${esc(x)}</div>`).join('');
+  // foglio
+  if(modificatoAMano && !forza){ $('barraModifica').style.display = 'block'; return; }
+  modificatoAMano = false;
+  $('barraModifica').style.display = 'none';
+  $('foglio').innerHTML = m.render(v, c);
+}
+function chiediSePerdi(){
+  return !modificatoAMano || confirm('Hai modificato il testo a mano: le modifiche andranno perse. Continuare?');
+}
+
+/* ================= Selettori in alto ================= */
+function disegnaSelettori(){
+  const opz = (k, nome) => `<option value="${esc(k)}"${k === comune.modello ? ' selected' : ''}>${esc(nome)}</option>`;
+  const vis = mieiVisibili();
+  // "Scrivi con Claude" solo sul PC (serve il server locale)
+  const nuovi = Object.entries(MODELLI).filter(([k]) => conServer || k !== 'ia');
+  $('selModello').innerHTML = `<optgroup label="Nuovo avviso">${nuovi.map(([k, m]) => opz(k, m.nome)).join('')}</optgroup>`
+    + (vis.length ? `<optgroup label="I miei avvisi (${vis.length})">${vis.map(r => opz('mio:' + r.id, r.nome)).join('')}</optgroup>` : '');
+  if(comune.condId && !condomini.some(k => k.id === comune.condId)) comune.condId = '';
+  if(!comune.condId && condomini.length) comune.condId = condomini[0].id;
+  $('selCondominio').innerHTML = condomini.length
+    ? condomini.map(k => `<option value="${k.id}"${k.id === comune.condId ? ' selected' : ''}>${esc(k.nome)}</option>`).join('')
+    : '<option value="">(nessun condominio)</option>';
+}
+
+$('selModello').addEventListener('change', e => {
+  if(!chiediSePerdi()){ e.target.value = comune.modello; return; }
+  comune.modello = e.target.value; store.set('comune', comune);
+  modificatoAMano = false; disegnaCampi(); aggiorna(true);
+});
+$('selCondominio').addEventListener('change', e => {
+  comune.condId = e.target.value; store.set('comune', comune); aggiorna();
+});
+$('dataAvviso').addEventListener('input', () => aggiorna());
+function suCampo(e){
+  const el = e.target; if(!el.dataset || !el.dataset.c) return;
+  const m = comune.modello;
+  valori[m] = valori[m] || {};
+  valori[m][el.dataset.c] = el.type === 'checkbox' ? el.checked : el.value;
+  store.set('valori', valori);
+  // se altri campi dipendono da questo (mostra/nascondi), ridisegna il modulo
+  if(e.type === 'change' && modello(m).campi.some(c => c.se && c.se[0] === el.dataset.c)) disegnaCampi();
+  aggiorna();
+}
+$('selGrandezza').addEventListener('change', e => { comune.grandezza = e.target.value; store.set('comune', comune); aggiorna(); });
+$('chkNomeCond').addEventListener('change', e => { comune.nomeCond = e.target.checked; store.set('comune', comune); aggiorna(); });
+$('campiModello').addEventListener('input', suCampo);
+$('campiModello').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const m = comune.modello;
+  if(b.dataset.ia) return chiediIA(b.dataset.ia);
+  if(b.dataset.salva) return salvaNelMenu(valoriModello(m), false);
+  if(b.dataset.aggiornaMio){
+    const r = miei.find(x => 'mio:' + x.id === m); if(!r) return;
+    const v = valoriModello(m);
+    const prima = Object.assign({}, r);
+    Object.assign(r, {formato:v.formato, titolo:v.titolo, oggetto:v.oggetto, testo:v.testo, invio:v.invio, modificato:Date.now()});
+    if(await salvaMiei()){ delete valori[m]; store.set('valori', valori); toast('Modifiche salvate'); }
+    else Object.assign(r, prima);
+  }
+  if(b.dataset.eliminaMio){
+    const r = miei.find(x => 'mio:' + x.id === m); if(!r) return;
+    if(!confirm(`Eliminare "${r.nome}" dal menu "I miei avvisi"?`)) return;
+    const prima = miei.map(x => Object.assign({}, x));
+    // resta come "eliminato" (senza testo) così non ricompare unendo i backup
+    miei = miei.map(x => x === r ? {id:r.id, nome:r.nome, eliminato:true, modificato:Date.now()} : x);
+    if(await salvaMiei()){
+      delete valori[m]; store.set('valori', valori);
+      comune.modello = conServer ? 'ia' : 'libero'; store.set('comune', comune);
+      modificatoAMano = false; disegnaSelettori(); disegnaCampi(); aggiorna(true);
+      toast('Eliminato dal menu');
+    } else miei = prima;
+  }
+});
+
+/* ================= Claude ================= */
+async function chiediIA(azione){
+  if(!conServer){ alert('"Scrivi con Claude" funziona solo dal PC, aprendo l\'app con "Avvia Avvisi.bat".'); return; }
+  const v = valoriModello('ia');
+  if(azione === 'scrivi' && !String(v.richiesta).trim()){ toast('Scrivi prima cosa devi comunicare'); $('f_richiesta').focus(); return; }
+  if(azione !== 'scrivi' && !String(v.testo).trim()){ toast('Prima fai scrivere un avviso'); return; }
+  if(!chiediSePerdi()) return;
+  const bottoni = document.querySelectorAll('[data-ia]');
+  bottoni.forEach(b => b.disabled = true);
+  const inizio = Date.now();
+  const stato = () => { const s = $('statoIA'); if(s) s.textContent = `Claude sta scrivendo… ${Math.round((Date.now() - inizio) / 1000)} s`; };
+  stato(); const timer = setInterval(stato, 1000);
+  let r;
+  try{
+    const risp = await fetch('/api/scrivi', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({azione, richiesta:v.richiesta, tono:v.tono, testo:v.testo})});
+    r = await risp.json();
+  }catch(e){ r = {errore:'Il server non risponde: chiudi e riapri con "Avvia Avvisi.bat".'}; }
+  clearInterval(timer);
+  bottoni.forEach(b => b.disabled = false);
+  if(r.errore){ const s = $('statoIA'); if(s) s.textContent = ''; alert(r.errore); return; }
+  valori.ia = Object.assign(valori.ia || {}, {
+    titolo: r.titolo || 'AVVISO AI SIGNORI CONDOMINI', oggetto: r.oggetto || '',
+    testo: String(r.testo || '').trim(), mancano: (r.mancano || []).join('; ')
+  });
+  store.set('valori', valori);
+  modificatoAMano = false; disegnaCampi(); aggiorna(true);
+  const s = $('statoIA'); if(s) s.textContent = `Fatto in ${Math.round((Date.now() - inizio) / 1000)} s. Rileggilo prima di stampare.`;
+}
+$('campiModello').addEventListener('change', suCampo);
+$('foglio').addEventListener('input', () => { modificatoAMano = true; $('barraModifica').style.display = 'block'; });
+$('btnRigenera').addEventListener('click', () => { if(chiediSePerdi()){ modificatoAMano = false; aggiorna(true); } });
+
+/* ================= Uscite: stampa, Word, copia ================= */
+function nomeFile(est){
+  const c = contesto();
+  const parti = [modello(comune.modello).nome.replace(' (IA)', ''),c.condo ? c.condo.nome : '', c.dataAvviso].filter(Boolean).join(' - ');
+  return parti.replace(/[\\/:*?"<>|]+/g, '-') + '.' + est;
+}
+$('btnStampa').addEventListener('click', () => {
+  const t = document.title; document.title = nomeFile('pdf').replace(/\.pdf$/, '');
+  window.print(); document.title = t;
+  salvaSeNuovo();
+});
+// Word: file .doc in formato MHTML (pagina web in un solo file), così logo e firma restano dentro.
+function base64Utf8(s){
+  const bytes = new TextEncoder().encode(s); let bin = '';
+  for(let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const a76 = s => s.replace(/.{76}/g, '$&\r\n');
+function creaWord(){
+  // copia in un documento "inerte", così il browser non prova a caricare le immagini rinominate
+  const copia = document.implementation.createHTMLDocument('').importNode($('foglio'), true);
+  const immagini = []; const giaViste = {};
+  copia.querySelectorAll('img').forEach(img => {
+    const src = img.getAttribute('src') || '';
+    const m = src.match(/^data:(image\/[\w+.-]+);base64,(.*)$/);
+    if(!m) return;
+    if(!giaViste[src]){
+      const est = m[1].split('/')[1].replace('jpeg','jpg').replace('svg+xml','svg');
+      giaViste[src] = `immagine${immagini.length + 1}.${est}`;
+      immagini.push({nome:giaViste[src], tipo:m[1], dati:m[2]});
+    }
+    img.setAttribute('src', giaViste[src]);
+  });
+  const css = $('stileFoglio').textContent + '\n@page WordSection1{size:21.0cm 29.7cm;margin:2.0cm 2.0cm 2.0cm 2.0cm} div.WordSection1{page:WordSection1}';
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>${esc(nomeFile('doc'))}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>${css}</style></head>
+<body><div class="WordSection1 foglio">${copia.innerHTML}</div></body></html>`;
+  const conf = '----=_Parte_Avviso_' + Date.now();
+  const base = 'file:///C:/avviso/';
+  let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${conf}"; type="text/html"\r\n\r\n`;
+  mht += `--${conf}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${base}avviso.htm\r\n\r\n${a76(base64Utf8(html))}\r\n\r\n`;
+  immagini.forEach(i => {
+    mht += `--${conf}\r\nContent-Type: ${i.tipo}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${base}${i.nome}\r\n\r\n${a76(i.dati)}\r\n\r\n`;
+  });
+  return mht + `--${conf}--\r\n`;
+}
+$('btnWord').addEventListener('click', () => {
+  const blob = new Blob([creaWord()], {type:'application/msword'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nomeFile('doc');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('File Word scaricato');
+  salvaSeNuovo();
+});
+$('btnCopia').addEventListener('click', async () => {
+  // copia solo il testo, senza intestazione dello studio (per e-mail o WhatsApp)
+  const copia = $('foglio').cloneNode(true);
+  copia.querySelectorAll('table.av-int, img').forEach(n => n.remove());
+  copia.style.position = 'absolute'; copia.style.left = '-9999px'; document.body.appendChild(copia);
+  const testo = copia.innerText.replace(/\n{3,}/g, '\n\n').trim(); copia.remove();
+  try { await navigator.clipboard.writeText(testo); }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value = testo; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast('Testo copiato: puoi incollarlo in e-mail o WhatsApp');
+  salvaSeNuovo();
+});
+
+/* ================= Condomini ================= */
+let condInModifica = null;
+const CAMPI_COND = ['nome','indirizzo','citta','cf','iban'];
+function disegnaCondomini(){
+  $('tabCondomini').innerHTML = condomini.length ? condomini.map(k => `<tr>
+    <td><b>${esc(k.nome)}</b>${k.iban ? `<br><small class="nota">IBAN ${esc(k.iban)}</small>` : ''}</td>
+    <td>${esc(k.indirizzo)}<br><small class="nota">${esc(k.citta)}</small></td>
+    <td style="white-space:nowrap"><button class="btn" data-mod="${k.id}">Modifica</button> <button class="btn danger" data-del="${k.id}">Elimina</button></td>
+  </tr>`).join('') : '<tr><td colspan="3" class="nota">Nessun condominio. Aggiungilo con il modulo.</td></tr>';
+}
+function svuotaFormCond(){
+  condInModifica = null; CAMPI_COND.forEach(f => $('c_' + f).value = '');
+  $('titoloFormCond').textContent = 'Aggiungi condominio';
+}
+$('tabCondomini').addEventListener('click', e => {
+  const mod = e.target.dataset.mod, del = e.target.dataset.del;
+  if(mod){
+    const k = condomini.find(x => x.id === mod); condInModifica = mod;
+    CAMPI_COND.forEach(f => $('c_' + f).value = k[f] || '');
+    $('titoloFormCond').textContent = 'Modifica condominio';
+    $('c_nome').focus();
+  }
+  if(del){
+    const k = condomini.find(x => x.id === del);
+    if(confirm(`Eliminare "${k.nome}" dall'elenco?`)){
+      condomini = condomini.filter(x => x.id !== del); store.set('condomini', condomini);
+      if(condInModifica === del) svuotaFormCond();
+      disegnaCondomini(); disegnaSelettori(); aggiorna();
+    }
+  }
+});
+$('btnSalvaCond').addEventListener('click', () => {
+  const dati = {}; CAMPI_COND.forEach(f => dati[f] = $('c_' + f).value.trim());
+  if(!dati.nome){ alert('Scrivi almeno il nome del condominio.'); return; }
+  if(condInModifica){ Object.assign(condomini.find(x => x.id === condInModifica), dati); }
+  else { condomini.push(Object.assign({id:uid()}, dati)); }
+  store.set('condomini', condomini);
+  svuotaFormCond(); disegnaCondomini(); disegnaSelettori(); aggiorna();
+  toast('Condominio salvato');
+});
+$('btnAnnullaCond').addEventListener('click', svuotaFormCond);
+
+/* ================= Studio ================= */
+CAMPI_TESTO_STUDIO.forEach(f => {
+  const el = $('s_' + f); el.value = studio[f] || '';
+  el.addEventListener('input', () => { studio[f] = el.value; store.set('studio', studio); aggiorna(); });
+});
+const IMMAGINI_STUDIO = [['logo','Logo (a destra e a sinistra)'],['decoro','Disegno sopra i dati (centro)'],['firma','Firma']];
+function disegnaImmagini(){
+  $('immaginiStudio').innerHTML = IMMAGINI_STUDIO.map(([k, nome]) => `
+    <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="width:150px;font-size:13px;color:var(--muted);font-weight:600">${nome}</div>
+      <div style="flex:1;min-height:40px;display:flex;align-items:center">${studio[k] ? `<img src="${studio[k]}" style="max-height:60px;max-width:220px">` : '<span class="nota">nessuna</span>'}</div>
+      <button class="btn" data-carica="${k}">Cambia…</button>
+      ${studio[k] ? `<button class="btn danger" data-togli="${k}">Togli</button>` : ''}
+      ${PREDEF[k] && studio[k] !== PREDEF[k] ? `<button class="btn" data-ripristina="${k}">Originale</button>` : ''}
+    </div>`).join('') + '<input type="file" id="fileImmagine" accept="image/*" style="display:none">';
+}
+let immagineDaCaricare = null;
+$('immaginiStudio').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if(d.carica){ immagineDaCaricare = d.carica; $('fileImmagine').click(); }
+  if(d.togli){ studio[d.togli] = ''; store.set('studio', studio); disegnaImmagini(); aggiorna(); }
+  if(d.ripristina){ studio[d.ripristina] = PREDEF[d.ripristina]; store.set('studio', studio); disegnaImmagini(); aggiorna(); }
+});
+$('immaginiStudio').addEventListener('change', e => {
+  if(e.target.id !== 'fileImmagine') return;
+  const f = e.target.files[0]; if(!f || !immagineDaCaricare) return;
+  if(f.size > 1024*1024){ alert('Immagine troppo grande (massimo 1 MB).'); return; }
+  const r = new FileReader();
+  r.onload = () => { studio[immagineDaCaricare] = r.result; store.set('studio', studio); disegnaImmagini(); aggiorna(); };
+  r.readAsDataURL(f);
+});
+
+/* ================= Backup ================= */
+$('btnEsporta').addEventListener('click', () => {
+  const dati = {app:'Generatore Avvisi Condominio', versione:2, esportato:new Date().toISOString(), studio, condomini, valori, miei};
+  const blob = new Blob([JSON.stringify(dati, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `backup-avvisi-${oggiISO()}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('btnImporta').addEventListener('click', () => $('fileImporta').click());
+$('fileImporta').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const d = JSON.parse(r.result);
+      if(!Array.isArray(d.condomini)) throw new Error('formato');
+      const nMiei = Array.isArray(d.miei) ? d.miei.filter(r => !r.eliminato).length : 0;
+      if(!confirm(`Nel backup: dati dello studio (logo e firma compresi), ${d.condomini.length} condomini e ${nMiei} dei tuoi avvisi.\n\nStudio e condomini prendono il posto di quelli di questo dispositivo; i tuoi avvisi invece si UNISCONO a quelli che hai già (non se ne perde nessuno). Continuare?`)) return;
+      studio = Object.assign({}, STUDIO_VUOTO, d.studio || {}); condomini = d.condomini; valori = d.valori || {};
+      store.set('studio', studio); store.set('condomini', condomini); store.set('valori', valori);
+      if(Array.isArray(d.miei)){ miei = unisciMiei(miei, d.miei); salvaMiei(); }
+      CAMPI_TESTO_STUDIO.forEach(k => $('s_' + k).value = studio[k] || ''); disegnaImmagini();
+      disegnaCondomini(); disegnaSelettori(); disegnaCampi(); modificatoAMano = false; aggiorna(true);
+      toast('Backup importato');
+    }catch(err){ alert('Questo file non sembra un backup valido del Generatore Avvisi.'); }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+});
+
+/* ================= Schede ================= */
+$('tabs').addEventListener('click', e => {
+  const t = e.target.dataset.tab; if(!t) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+});
+
+/* ================= Avvio ================= */
+// Copia offline solo nella versione online (https), non sul PC
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+(async function avvio(){
+  await caricaMiei();
+  if(!modello(comune.modello) || (!conServer && comune.modello === 'ia')) comune.modello = conServer ? 'ia' : 'libero';
+  $('dataAvviso').value = oggiISO();
+  $('selGrandezza').value = comune.grandezza; $('chkNomeCond').checked = !!comune.nomeCond;
+  disegnaImmagini();
+  disegnaSelettori(); disegnaCampi(); disegnaCondomini(); aggiorna(true);
+})();
+</script>
+</body>
+</html>

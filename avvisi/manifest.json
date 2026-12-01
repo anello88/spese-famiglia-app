@@ -1,0 +1,15 @@
+{
+  "name": "Avvisi Condominio",
+  "short_name": "Avvisi",
+  "description": "Generatore di avvisi per i condomini",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#1d4ed8",
+  "lang": "it-IT",
+  "icons": [
+    { "src": "icona-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
