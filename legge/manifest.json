@@ -1,0 +1,15 @@
+{
+  "name": "Legge del condominio",
+  "short_name": "Legge condominio",
+  "description": "Domande sulla legge del condominio: risposte solo con il testo degli articoli (Normattiva)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#2b3a8c",
+  "lang": "it-IT",
+  "icons": [
+    { "src": "icona-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

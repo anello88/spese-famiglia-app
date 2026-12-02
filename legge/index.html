@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legge del condominio – domande</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona-180.png">
+<link rel="apple-touch-icon" href="icona-180.png">
+<meta name="theme-color" content="#2b3a8c">
+<style>
+  :root {
+    --blu: #2b3a8c; --blu-chiaro: #e9ecfa; --testo: #1d2230; --grigio: #5d6475; --bordo: #d8dce6;
+    --fondo: #f6f7fb; --verde: #1f7a4d; --verde-chiaro: #e5f4ec; --arancio: #9a5b00; --arancio-chiaro: #fff3df;
+    --rosso: #a8322d; --rosso-chiaro: #fbe9e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--testo);
+         background: var(--fondo); font-size: 17px; line-height: 1.5; }
+  header { background: var(--blu); color: #fff; padding: 18px 20px 14px; }
+  header h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+  header .fonte { font-size: .85rem; opacity: .85; margin-top: 4px; }
+  main { max-width: 900px; margin: 0 auto; padding: 18px 16px 60px; }
+  .scatola { background: #fff; border: 1px solid var(--bordo); border-radius: 10px; padding: 16px; }
+  textarea { width: 100%; min-height: 84px; font: inherit; padding: 10px 12px; border: 1px solid var(--bordo);
+             border-radius: 8px; resize: vertical; }
+  textarea:focus { outline: 2px solid var(--blu); border-color: transparent; }
+  .tasti { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; align-items: center; }
+  button { font: inherit; border-radius: 8px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--blu); }
+  button.pieno { background: var(--blu); color: #fff; }
+  button.vuoto { background: #fff; color: var(--blu); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.piccolo { font-size: .82rem; padding: 3px 10px; border-color: var(--bordo); color: var(--grigio); background: #fff; }
+  .suggerimenti { margin-top: 10px; font-size: .85rem; color: var(--grigio); }
+  .suggerimenti a { color: var(--blu); cursor: pointer; text-decoration: underline dotted; margin-right: 10px; display: inline-block; }
+  .avviso { border-radius: 8px; padding: 10px 14px; margin: 16px 0 10px; font-size: .95rem; }
+  .avviso.ok { background: var(--verde-chiaro); color: var(--verde); }
+  .avviso.parte { background: var(--arancio-chiaro); color: var(--arancio); }
+  .avviso.no { background: var(--rosso-chiaro); color: var(--rosso); }
+  .avviso.info { background: var(--blu-chiaro); color: var(--blu); }
+  .comma { background: #fff; border: 1px solid var(--bordo); border-left: 4px solid var(--blu); border-radius: 8px;
+           padding: 12px 14px; margin: 10px 0; }
+  .comma.nota { border-left-color: #8a8fa3; }
+  .comma.futuro { border-left-color: var(--arancio); }
+  .rif { font-weight: 600; color: var(--blu); }
+  .rubrica { color: var(--grigio); font-size: .9rem; }
+  .testo { margin: 8px 0 6px; white-space: pre-line; }
+  .testo .mod { background: #fff7cc; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; color: var(--grigio); align-items: center; }
+  .meta a { color: var(--blu); }
+  .etichetta { display: inline-block; font-size: .75rem; border-radius: 10px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+  .etichetta.futuro { background: var(--arancio-chiaro); color: var(--arancio); }
+  .etichetta.nota { background: #eef0f4; color: var(--grigio); }
+  a.notaref { font-size: .75rem; vertical-align: super; color: var(--grigio); cursor: pointer; text-decoration: none; }
+  .notatesto { font-size: .85rem; background: #f3f4f8; border-radius: 6px; padding: 8px 10px; margin: 6px 0; white-space: pre-line; }
+  .articolo-intero { border-top: 1px dashed var(--bordo); margin-top: 8px; padding-top: 8px; }
+  .articolo-intero .c { margin: 6px 0; white-space: pre-line; }
+  .articolo-intero .c.evidenza { background: var(--blu-chiaro); border-radius: 4px; padding: 2px 4px; }
+  .articolo-intero .n { font-weight: 600; color: var(--grigio); font-size: .85rem; }
+  .richiami { margin: 4px 0 8px 10px; padding-left: 10px; border-left: 2px dotted var(--bordo); }
+  .richiamo { margin: 6px 0; font-size: .93rem; }
+  .richiami summary { cursor: pointer; color: var(--blu); }
+  .breve { background: #fff; border: 2px solid var(--blu); border-radius: 10px; padding: 12px 14px; margin: 16px 0 6px; font-size: 1.05rem; }
+  .breve-titolo { font-weight: 600; color: var(--blu); margin-bottom: 4px; }
+  .breve-titolo span { font-weight: 400; font-size: .8rem; color: var(--grigio); }
+  .breve-dubbi { margin-top: 8px; font-size: .85rem; color: var(--rosso); background: var(--rosso-chiaro); border-radius: 6px; padding: 6px 8px; }
+  .richiamo .rif { font-weight: 600; color: var(--grigio); }
+  .richiamo .testo { margin: 2px 0; }
+  .attesa { color: var(--grigio); font-style: italic; margin: 16px 0; }
+  details.legenda { margin-top: 28px; font-size: .88rem; color: var(--grigio); }
+  details.legenda summary { cursor: pointer; color: var(--blu); }
+  .altri { margin-top: 6px; }
+  @media (max-width: 600px) { body { font-size: 16px; } main { padding: 12px 10px 50px; } .scatola { padding: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Domande sulla legge del condominio</h1>
+  <div class="fonte" id="fonte"></div>
+</header>
+<main>
+  <div class="scatola">
+    <textarea id="domanda" placeholder="Scrivi la domanda, es. &quot;con che maggioranza si approvano i lavori straordinari?&quot;"></textarea>
+    <div class="tasti">
+      <button class="pieno" id="tastoCerca">Cerca negli articoli</button>
+      <button class="vuoto" id="tastoClaude" hidden>Chiedi a Claude</button>
+      <span id="notaClaude" class="rubrica"></span>
+    </div>
+    <div class="suggerimenti">Esempi:
+      <a>con che maggioranza si approvano i lavori straordinari?</a>
+      <a>entro quando va convocata l'assemblea?</a>
+      <a>si può sospendere il condomino moroso dai servizi?</a>
+      <a>quanto dura l'incarico dell'amministratore?</a>
+    </div>
+  </div>
+
+  <div id="risultato"></div>
+
+  <details class="legenda">
+    <summary>Come leggere le risposte</summary>
+    <p>I testi sono quelli di <b>Normattiva</b> (il sito ufficiale dello Stato), copiati alla lettera e divisi in commi.
+      L'app non scrive niente di suo: mostra solo articoli di legge.</p>
+    <p><b>Cerca negli articoli</b>: nessuna intelligenza artificiale, l'app mostra i commi che contengono le parole della domanda
+      (o parole della legge collegate). Funziona anche senza internet. Sta a te scegliere quello giusto.</p>
+    <p><b>Chiedi a Claude</b> (solo sul PC): Claude legge i commi trovati e indica quali rispondono. Il testo dei commi è sempre
+      quello dell'archivio, non scritto da Claude. Sopra c'è una <b>risposta in breve</b> scritta da Claude solo con quei commi:
+      è una spiegazione, non la norma. Un controllo automatico avvisa se contiene numeri o articoli che nei commi non ci sono.
+      Se nessun comma risponde, l'app lo dice.</p>
+    <p>Le parti <span class="mod">evidenziate in giallo</span> sono quelle che Normattiva segna tra (( )) perché modificate
+      da leggi successive. I numeri piccoli tipo <a class="notaref">[nota 283]</a> aprono le note di aggiornamento di Normattiva,
+      che riportano il testo di altre leggi (deroghe, date di applicazione).</p>
+    <p>Mancano le <b>sentenze</b> (Cassazione ecc.): su molti punti la risposta pratica dipende anche da quelle e dal regolamento del condominio.</p>
+    <p id="elencoFonti"></p>
+  </details>
+</main>
+
+<script src="dati/norme.js"></script>
+<script src="dizionario.js"></script>
+<script src="motore.js"></script>
+<script>
+"use strict";
+var NORME = window.NORME;
+var OGGI = MotoreLegge.oggiISO();
+var motore = MotoreLegge.crea(NORME, DIZIONARIO_LEGGE, OGGI);
+var conServer = location.protocol === "http:" && (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+var $ = function (id) { return document.getElementById(id); };
+
+function dataIt(iso) {
+  if (!iso) return "";
+  var p = iso.split("-");
+  return p[2] + "/" + p[1] + "/" + p[0];
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+}
+
+// intestazione: da dove vengono i testi
+(function () {
+  var nArt = NORME.articoli.length;
+  $("fonte").textContent = "Testi: Normattiva, testo vigente scaricato il " + dataIt(NORME.scaricato_al) + " · " + nArt + " articoli";
+  var righe = Object.keys(NORME.atti).map(function (k) {
+    var a = NORME.atti[k];
+    var art = NORME.articoli.filter(function (x) { return x.atto === k; }).map(function (x) { return x.numero; });
+    return "• " + esc(a.nome) + ": art. " + esc(art.join(", "));
+  });
+  $("elencoFonti").innerHTML = "<b>Norme caricate</b><br>" + righe.join("<br>");
+})();
+
+// riferimento leggibile di un comma / nota
+function riferimento(u) {
+  var a = motore.articoli[u.articolo];
+  var sigla = NORME.atti[a.atto].sigla;
+  if (u.tipo === "nota") return "Nota di aggiornamento " + u.nota.replace(/^AGGIORNAMENTO\s*/i, "") + " all'" + a.etichetta + " " + sigla;
+  return a.etichetta + " " + sigla + ", comma " + String(u.n).replace(/_\d+$/, "");
+}
+function linkNormattiva(a, u) {
+  // la versione futura si apre alla sua data, il resto alla data di oggi
+  var d = (u && (u.stato === "futuro" || u.stato === "non_ancora")) ? u.vigore_dal : OGGI;
+  return a.url + "!vig=" + d;
+}
+function rubricaPulita(a) { return a.rubrica ? MotoreLegge.pulisciSegni(a.rubrica).replace(/\s+/g, " ").replace(/\s+([,)])/g, "$1").replace(/\(\s+/g, "(").trim() : ""; }
+
+// testo: (( )) -> evidenziato; ((283)) e (50) -> link alla nota
+function testoHtml(t, articoloId) {
+  var a = motore.articoli[articoloId];
+  var note = {};
+  (a.note || []).forEach(function (n) { var m = n.titolo.match(/\((\d+)\)/); if (m) note[m[1]] = n; });
+  var h = esc(t);
+  h = h.replace(/\(\(\s*(\d+)\s*\)\)|\((\d+)\)/g, function (tutto, n1, n2) {
+    var n = n1 || n2;
+    if (!note[n]) return n1 ? "" : tutto;
+    return ' <a class="notaref" data-art="' + articoloId + '" data-nota="' + n + '">[nota ' + n + ']</a>';
+  });
+  h = h.replace(/\(\(([\s\S]*?)\)\)/g, '<span class="mod">$1</span>').replace(/\(\(|\)\)/g, "");
+  return h;
+}
+
+function avvisiVigenza(u) {
+  var a = motore.articoli[u.articolo];
+  var atto = NORME.atti[a.atto];
+  var out = [];
+  if (u.stato === "futuro") out.push('<span class="etichetta futuro">entrerà in vigore il ' + dataIt(u.vigore_dal) + "</span>");
+  if (u.stato === "non_ancora") out.push('<span class="etichetta futuro">in vigore dal ' + dataIt(u.vigore_dal) + "</span>");
+  if (atto.si_applica_dal && atto.si_applica_dal > OGGI) out.push('<span class="etichetta futuro">si applica dal ' + dataIt(atto.si_applica_dal) + "</span>");
+  if (u.tipo === "nota") out.push('<span class="etichetta nota">nota di Normattiva</span>');
+  return out.join("");
+}
+
+function schedaComma(u, numero) {
+  var a = motore.articoli[u.articolo];
+  var cl = "comma" + (u.tipo === "nota" ? " nota" : "") + (u.stato === "futuro" || u.stato === "non_ancora" ? " futuro" : "");
+  var atto = NORME.atti[a.atto];
+  var vigTesto = u.tipo === "nota" ? "" :
+    (u.stato === "futuro" ? "versione futura" :
+     (atto.si_applica_dal && atto.si_applica_dal > OGGI ? "testo aggiornato al " + dataIt(u.vigore_dal) + ", si applica dal " + dataIt(atto.si_applica_dal) :
+      "versione in vigore dal " + dataIt(u.vigore_dal)));
+  var cambia = "";
+  if (a.versione_futura && u.stato === "vigente" && a.versione_futura.vigore_dal > OGGI) {
+    cambia = '<div class="avviso parte" style="margin:6px 0">Attenzione: questo articolo cambia dal ' + dataIt(a.versione_futura.vigore_dal) +
+      ' (vedi "Tutto l\'articolo").</div>';
+  }
+  return '<div class="' + cl + '" data-id="' + esc(u.id) + '">' +
+    '<div><span class="rif">' + (numero ? numero + ". " : "") + esc(riferimento(u)) + "</span>" + avvisiVigenza(u) + "</div>" +
+    (a.rubrica ? '<div class="rubrica">' + esc(rubricaPulita(a)) + "</div>" : "") +
+    '<div class="testo">' + testoHtml(u.testo, u.articolo) + "</div>" + richiamati(u) + cambia +
+    '<div class="meta">' + (vigTesto ? "<span>" + vigTesto + "</span>" : "") +
+    '<a href="' + esc(linkNormattiva(a, u)) + '" target="_blank" rel="noopener">Apri su Normattiva</a>' +
+    '<button class="piccolo" data-azione="intero">Tutto l\'articolo</button>' +
+    '<button class="piccolo" data-azione="copia">Copia</button></div>' +
+    '<div class="spazio-intero"></div></div>';
+}
+
+// commi richiamati nel testo ("maggioranza di cui all'articolo 1136, quinto comma"):
+// i commi precisi si vedono subito, gli articoli interi si aprono con un clic
+// Ordine: prima i commi richiamati che c'entrano con la domanda (trovati anche dalla ricerca), aperti;
+// gli altri richiami restano chiusi in "Altri richiami".
+function richiamati(u) {
+  if (!u.rimandi || !u.rimandi.length) return "";
+  var punti = {};
+  if (ultima) ultima.ris.risultati.forEach(function (x) { punti[x.u.id] = x.punti; });
+  var pertinenti = u.rimandi.filter(function (id) { return motore.perId[id] && punti[id]; })
+    .sort(function (a, b) { return punti[b] - punti[a]; });
+  var altri = u.rimandi.filter(function (id) { return pertinenti.indexOf(id) < 0; });
+  function voce(id) {
+    var c = motore.perId[id];
+    if (c) {
+      return '<div class="richiamo"><span class="rif">' + esc(riferimento(c)) + "</span>" + avvisiVigenza(c) +
+             '<div class="testo">' + testoHtml(c.testo, c.articolo) + "</div></div>";
+    }
+    var a = motore.articoli[id];
+    if (!a) return "";
+    return '<div class="richiamo"><button class="piccolo" data-azione="richiamo" data-art="' + esc(id) + '">' +
+           esc(a.etichetta + " " + NORME.atti[a.atto].sigla) + (a.rubrica ? " – " + esc(rubricaPulita(a)) : "") + " (tutto l'articolo)</button>" +
+           '<div class="spazio-richiamo"></div></div>';
+  }
+  var h = '<div class="richiami">';
+  if (pertinenti.length) {
+    h += '<div class="rubrica">Questo comma rimanda a:</div>' + pertinenti.map(voce).join("");
+  }
+  if (altri.length) {
+    h += "<details><summary class=\"rubrica\">" + (pertinenti.length ? "Altri richiami" : "Questo comma richiama") +
+         " (" + altri.length + ")</summary>" + altri.map(voce).join("") + "</details>";
+  }
+  return h + "</div>";
+}
+
+function articoloIntero(articoloId, evidenzia) {
+  var a = motore.articoli[articoloId];
+  var h = '<div class="articolo-intero">';
+  h += '<div class="rubrica">' + esc(a.etichetta + " " + NORME.atti[a.atto].sigla) + (a.rubrica ? " – " + esc(rubricaPulita(a)) : "") +
+       " · versione in vigore dal " + dataIt(a.vigore_dal) + "</div>";
+  function riga(c) {
+    // nelle leggi il numero e' gia' scritto all'inizio del testo ("1. ..."): non lo ripeto
+    var gia = /^(\(\(\s*)?\d+(-[a-z]+)?\.(\s|$)/.test(c.testo);
+    return '<div class="c' + (c.id === evidenzia ? " evidenza" : "") + '">' +
+      (gia ? "" : '<span class="n">' + esc(String(c.n).replace(/_\d+$/, "")) + ".</span> ") + testoHtml(c.testo, a.id) + "</div>";
+  }
+  a.commi.forEach(function (c) { h += riga(c); });
+  if (a.versione_futura) {
+    h += '<div class="avviso parte">Versione che entrerà in vigore il ' + dataIt(a.versione_futura.vigore_dal) + ":</div>";
+    a.versione_futura.commi.forEach(function (c) { h += riga(c); });
+  }
+  if (a.note.length) {
+    h += '<div class="rubrica" style="margin-top:8px">Note di aggiornamento di Normattiva:</div>';
+    a.note.forEach(function (n) { h += '<div class="notatesto"><b>' + esc(n.titolo) + "</b>\n" + esc(n.testo) + "</div>"; });
+  }
+  return h + "</div>";
+}
+
+function testoPerCopia(u) {
+  var pulito = function (x) { return MotoreLegge.pulisciSegni(x).replace(/[ \t]+/g, " ").trim(); };
+  var s = riferimento(u) + ":\n«" + pulito(u.testo) + "»";
+  (u.rimandi || []).forEach(function (id) {
+    var c = motore.perId[id];
+    if (c) s += "\n  richiama " + riferimento(c) + ":\n  «" + pulito(c.testo) + "»";
+  });
+  return s + "\n(Normattiva, testo vigente)";
+}
+
+// ---- ricerca ----
+var ultima = null;
+function cerca(mostra) {
+  var q = $("domanda").value.trim();
+  if (!q) { $("domanda").focus(); return null; }
+  ultima = { domanda: q, ris: motore.cerca(q, { quanti: 40 }) };
+  if (mostra !== false) mostraRicerca();
+  return ultima;
+}
+
+function mostraRicerca(titolo, quanti) {
+  var r = ultima.ris.risultati;
+  var h = "";
+  if (!r.length) {
+    h = '<div class="avviso no">Nessun comma contiene le parole della domanda. Prova a scriverla in un altro modo.</div>';
+  } else {
+    if (!titolo && ultima.ris.debole) {
+      h = '<div class="avviso parte">Attenzione: i commi qui sotto hanno poco in comune con la domanda (solo: ' +
+          esc(ultima.ris.paroleTrovate.join(", ") || "nessuna parola") + "), e queste parole non compaiono in nessuna norma: <b>" +
+          esc(ultima.ris.paroleAssenti.join(", ")) + "</b>. Controlla se rispondono davvero: può darsi che le norme caricate non ne parlino.</div>";
+    } else {
+      h = '<div class="avviso info">' + (titolo || "Commi che contengono le parole della domanda (dal più vicino). Leggi e scegli tu quello giusto: la ricerca non capisce il senso.") + "</div>";
+      if (!titolo && ultima.ris.paroleAssenti.length) {
+        h += '<div class="avviso parte">Queste parole non compaiono in nessuna norma caricata: <b>' + esc(ultima.ris.paroleAssenti.join(", ")) +
+             "</b>. Se sono il punto della domanda, probabilmente le norme caricate non ne parlano.</div>";
+      }
+    }
+    var n = quanti || 10;
+    r.slice(0, n).forEach(function (x, i) { h += schedaComma(x.u, i + 1); });
+    if (r.length > n) h += '<div class="altri"><button class="vuoto" id="tastoAltri">Mostra altri ' + Math.min(r.length - n, 20) + "</button></div>";
+  }
+  $("risultato").innerHTML = h;
+  var t = $("tastoAltri");
+  if (t) t.onclick = function () { mostraRicerca(titolo, n + 20); };
+}
+
+// ---- Claude ----
+function chiediClaude() {
+  if (!cerca(false)) return;
+  var candidati = ultima.ris.risultati.slice(0, 40).map(function (x) { return x.u.id; });
+  $("risultato").innerHTML = '<div class="attesa">Claude sta leggendo ' + candidati.length + " commi… (di solito 10-30 secondi)</div>";
+  $("tastoClaude").disabled = $("tastoCerca").disabled = true;
+  fetch("/api/chiedi", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ domanda: ultima.domanda, candidati: candidati }) })
+    .then(function (r) { return r.json(); })
+    .then(mostraClaude)
+    .catch(function (e) { $("risultato").innerHTML = '<div class="avviso no">Errore di collegamento con il server: ' + esc(e.message) + "</div>"; })
+    .finally(function () { $("tastoClaude").disabled = $("tastoCerca").disabled = false; });
+}
+
+function mostraClaude(r) {
+  if (r.errore) { $("risultato").innerHTML = '<div class="avviso no">' + esc(r.errore) + "</div>"; return; }
+  var testi = {
+    risponde: ["ok", "Secondo Claude, questi commi rispondono alla domanda (in ordine di importanza):"],
+    in_parte: ["parte", "Le norme caricate rispondono solo in parte: la risposta può dipendere anche da sentenze, dal regolamento del condominio o da altre leggi. Questi sono i commi utili:"],
+    non_risponde: ["no", "Le norme caricate non rispondono a questa domanda."]
+  };
+  var e = testi[r.esito] || testi.in_parte;
+  var h = "";
+  if (r.breve) {
+    h += '<div class="breve"><div class="breve-titolo">In breve <span>· spiegazione di Claude, non è il testo della norma: verifica sui commi qui sotto</span></div>' +
+         "<div>" + esc(r.breve) + "</div>" +
+         (r.dubbi_breve && r.dubbi_breve.length ? '<div class="breve-dubbi">Attenzione, controllo automatico: ' + esc(r.dubbi_breve.join("; ")) +
+           ". Fidati solo dei commi.</div>" : "") + "</div>";
+  }
+  h += '<div class="avviso ' + e[0] + '">' + e[1] + "</div>";
+  r.commi.forEach(function (id, i) {
+    var u = motore.perId[id];
+    if (u) h += schedaComma(u, i + 1);
+  });
+  if (r.commi.length) h += '<div class="tasti"><button class="vuoto" id="tastoCopiaTutto">Copia tutti i commi</button></div>';
+  h += '<div class="rubrica" style="margin-top:10px">Claude ha letto ' + r.mandati + " commi e ha solo indicato quali usare: il testo è quello di Normattiva." +
+       (r.scartati && r.scartati.length ? " (Scartati " + r.scartati.length + " codici non validi.)" : "") + "</div>";
+  h += '<div class="altri"><button class="vuoto" id="tastoVediRicerca">Vedi tutti i risultati della ricerca</button></div>';
+  $("risultato").innerHTML = h;
+  $("tastoVediRicerca").onclick = function () { mostraRicerca(); };
+  var c = $("tastoCopiaTutto");
+  if (c) c.onclick = function () {
+    copia(ultima.domanda + "\n\n" + (r.breve ? "In breve (spiegazione, non è la norma): " + r.breve + "\n\n" : "") +
+          r.commi.map(function (id) { return testoPerCopia(motore.perId[id]); }).join("\n\n"), c);
+  };
+}
+
+function copia(testo, bottone) {
+  var fatto = function () { var v = bottone.textContent; bottone.textContent = "Copiato ✓"; setTimeout(function () { bottone.textContent = v; }, 1500); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(testo).then(fatto);
+  else { var t = document.createElement("textarea"); t.value = testo; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); fatto(); }
+}
+
+// clic su note, "tutto l'articolo", "copia"
+$("risultato").addEventListener("click", function (ev) {
+  var el = ev.target;
+  var scheda = el.closest(".comma");
+  if (el.classList.contains("notaref")) {
+    var a = motore.articoli[el.dataset.art];
+    var nota = a.note.filter(function (n) { return n.titolo.indexOf("(" + el.dataset.nota + ")") >= 0; })[0];
+    var gia = el.nextElementSibling && el.nextElementSibling.classList.contains("notatesto");
+    if (gia) el.nextElementSibling.remove();
+    else if (nota) el.insertAdjacentHTML("afterend", '<div class="notatesto"><b>' + esc(nota.titolo) + "</b> (nota di Normattiva)\n" + esc(nota.testo) + "</div>");
+    return;
+  }
+  if (!scheda) return;
+  if (el.dataset.azione === "richiamo") {
+    var spr = el.parentElement.querySelector(".spazio-richiamo");
+    spr.innerHTML = spr.innerHTML ? "" : articoloIntero(el.dataset.art);
+    return;
+  }
+  var u = motore.perId[scheda.dataset.id];
+  if (el.dataset.azione === "intero") {
+    var sp = scheda.querySelector(".spazio-intero");
+    if (sp.innerHTML) { sp.innerHTML = ""; el.textContent = "Tutto l'articolo"; }
+    else { sp.innerHTML = articoloIntero(u.articolo, u.id); el.textContent = "Chiudi articolo"; }
+  }
+  if (el.dataset.azione === "copia") copia(testoPerCopia(u), el);
+});
+
+$("tastoCerca").onclick = function () { cerca(); };
+$("tastoClaude").onclick = chiediClaude;
+$("domanda").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); cerca(); } });
+Array.prototype.forEach.call(document.querySelectorAll(".suggerimenti a"), function (a) {
+  a.onclick = function () { $("domanda").value = a.textContent; cerca(); };
+});
+
+// "Chiedi a Claude" solo se c'e' il server sul PC
+if (conServer) {
+  fetch("/api/stato").then(function (r) { return r.json(); }).then(function (s) {
+    if (s.claude) { $("tastoClaude").hidden = false; }
+    else $("notaClaude").textContent = "Claude Code non trovato su questo PC.";
+  }).catch(function () {});
+} else {
+  $("notaClaude").textContent = "\"Chiedi a Claude\" funziona solo sul PC (Avvia Legge.bat).";
+}
+// copia offline per il telefono (solo nella versione online, su https)
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
