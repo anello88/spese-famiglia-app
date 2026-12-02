@@ -1,6 +1,6 @@
 // Copia offline dell'app Avvisi (solo nella versione online per il telefono).
 // Prima prova internet (così arrivano gli aggiornamenti), se non c'è usa la copia salvata.
-const CACHE = 'avvisi-v1';
+const CACHE = 'avvisi-v2';
 const FILE = ['./', './index.html', './manifest.json', './icona-180.png', './icona-512.png'];
 
 self.addEventListener('install', e => {

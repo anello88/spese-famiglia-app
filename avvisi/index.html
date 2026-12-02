@@ -29,7 +29,9 @@
   @media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:600px){
     main{padding:8px} .card{padding:12px} .campo.half{width:100%}
-    .foglio{padding:0.8cm;min-height:0} header.app{padding:8px 10px;gap:8px} nav.tabs button{padding:6px 9px}
+    header.app{padding:8px 10px;gap:8px} nav.tabs button{padding:6px 9px}
+    input,select,textarea{font-size:16px} /* sotto 16px l'iPhone ingrandisce la pagina a ogni tocco */
+    .azioni .btn{flex:1 1 auto}
   }
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
   .card h2{font-size:16px;margin:0 0 12px}
@@ -55,8 +57,9 @@
   .msg.ok{background:var(--ok-bg);color:var(--ok)}
   .msg.info{background:var(--accent-soft);color:#1e3a8a}
   #barraModifica{display:none}
-  .anteprima-wrap{overflow:auto;padding:4px}
-  .foglio{background:#fff;width:21cm;max-width:100%;min-height:29.7cm;margin:0 auto;padding:2cm;box-shadow:0 2px 12px rgba(0,0,0,.12);outline:none}
+  .anteprima-wrap{overflow:hidden;padding:4px}
+  /* il foglio resta sempre un A4 vero: sugli schermi stretti viene rimpicciolito intero (vedi adattaFoglio) */
+  .foglio{background:#fff;width:21cm;min-height:29.7cm;margin:0 auto;padding:2cm;box-shadow:0 2px 12px rgba(0,0,0,.12);outline:none;transform-origin:top left}
   .foglio:focus{box-shadow:0 0 0 2px var(--accent),0 2px 12px rgba(0,0,0,.12)}
   table.elenco{width:100%;border-collapse:collapse;font-size:14px}
   table.elenco th,table.elenco td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -72,7 +75,8 @@
     main{padding:0}
     .layout{display:block}
     .anteprima-wrap{overflow:visible;padding:0}
-    .foglio{box-shadow:none;width:auto;min-height:0;padding:0;margin:0}
+    .anteprima-wrap{height:auto !important}
+    .foglio{box-shadow:none;width:auto;min-height:0;padding:0;margin:0;transform:none !important}
     .av-vuoto{background:none !important}
   }
 </style>
@@ -743,7 +747,21 @@ function aggiorna(forza){
   modificatoAMano = false;
   $('barraModifica').style.display = 'none';
   $('foglio').innerHTML = m.render(v, c);
+  adattaFoglio();
 }
+// Sugli schermi stretti (telefono) rimpicciolisce il foglio A4 intero, come una pagina vera
+function adattaFoglio(){
+  const f = $('foglio'), w = f.parentElement;
+  f.style.transform = ''; f.style.marginLeft = ''; w.style.height = '';
+  const disponibile = w.clientWidth - 8, larghezza = f.offsetWidth;
+  if(disponibile > 0 && larghezza > disponibile){
+    const s = disponibile / larghezza;
+    f.style.marginLeft = '0';
+    f.style.transform = `scale(${s})`;
+    w.style.height = Math.ceil(f.offsetHeight * s + 8) + 'px';
+  }
+}
+window.addEventListener('resize', () => adattaFoglio());
 function chiediSePerdi(){
   return !modificatoAMano || confirm('Hai modificato il testo a mano: le modifiche andranno perse. Continuare?');
 }
@@ -843,7 +861,8 @@ async function chiediIA(azione){
   const s = $('statoIA'); if(s) s.textContent = `Fatto in ${Math.round((Date.now() - inizio) / 1000)} s. Rileggilo prima di stampare.`;
 }
 $('campiModello').addEventListener('change', suCampo);
-$('foglio').addEventListener('input', () => { modificatoAMano = true; $('barraModifica').style.display = 'block'; });
+$('foglio').addEventListener('input', () => { modificatoAMano = true; $('barraModifica').style.display = 'block'; adattaFoglio(); });
+$('foglio').addEventListener('load', () => adattaFoglio(), true); // quando arrivano logo e firma cambia l'altezza
 $('btnRigenera').addEventListener('click', () => { if(chiediSePerdi()){ modificatoAMano = false; aggiorna(true); } });
 
 /* ================= Uscite: stampa, Word, copia ================= */
@@ -852,7 +871,16 @@ function nomeFile(est){
   const parti = [modello(comune.modello).nome.replace(' (IA)', ''),c.condo ? c.condo.nome : '', c.dataAvviso].filter(Boolean).join(' - ');
   return parti.replace(/[\\/:*?"<>|]+/g, '-') + '.' + est;
 }
+// L'iPhone non permette di stampare da un'app aperta dall'icona sulla Home
+const appDaHomeIphone = () => (window.navigator.standalone === true) ||
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches);
 $('btnStampa').addEventListener('click', () => {
+  if(appDaHomeIphone()){
+    alert('Sull\'iPhone, aperta dall\'icona sulla Home, la stampa non è permessa (è un limite di Apple).\n\n'
+      + 'Per stampare o salvare in PDF dal telefono:\n• apri lo stesso link in Safari (non dall\'icona) e premi di nuovo "Stampa / Salva PDF", oppure\n'
+      + '• usa "Scarica Word" e stampa il file da lì.');
+    return;
+  }
   const t = document.title; document.title = nomeFile('pdf').replace(/\.pdf$/, '');
   window.print(); document.title = t;
   salvaSeNuovo();
@@ -1027,6 +1055,7 @@ $('tabs').addEventListener('click', e => {
   const t = e.target.dataset.tab; if(!t) return;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+  if(t === 'avviso') adattaFoglio();
 });
 
 /* ================= Avvio ================= */
